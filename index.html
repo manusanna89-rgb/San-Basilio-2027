@@ -19,6 +19,38 @@ button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{ba
 </style>
 </head>
 <body>
+  <script>
+function sistemaRicevuta() {
+  const tipo = [...document.querySelectorAll('select')]
+    .find(s => s.textContent.includes('Offerte incassate'));
+  const campo = [...document.querySelectorAll('input')]
+    .find(i => i.placeholder.includes('Da chi arriva') ||
+               i.placeholder.includes('Numero ricevuta'));
+  if (!tipo || !campo) return;
+
+  const testo = tipo.options[tipo.selectedIndex]?.textContent || '';
+  if (testo.includes('Offerte')) {
+    campo.placeholder = 'Numero ricevuta (es. 001)';
+    campo.inputMode = 'numeric';
+  } else {
+    campo.placeholder = 'Da chi arriva / a chi è stato pagato';
+    campo.inputMode = 'text';
+  }
+
+  if (!campo.dataset.okRicevuta) {
+    campo.dataset.okRicevuta = '1';
+    campo.addEventListener('change', () => {
+      const t = tipo.options[tipo.selectedIndex]?.textContent || '';
+      const v = campo.value.trim();
+      if (t.includes('Offerte') && v && !v.toLowerCase().includes('ricevuta')) {
+        campo.value = 'Ricevuta n. ' + v;
+      }
+    });
+  }
+}
+document.addEventListener('change', sistemaRicevuta);
+setInterval(sistemaRicevuta, 500);
+</script>
   <style>
   body {
     background: #eef0f2 !important;
