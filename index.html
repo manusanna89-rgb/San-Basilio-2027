@@ -20,6 +20,97 @@ button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{ba
 </head>
 <body>
   <script>
+function valoriReport() {
+  const pulisci = s => s.replace(/[^\x20-\x7E€àèéìòùÀÈÉÌÒÙ.,:;()\/\-+']/g,'').trim();
+  const righe = document.body.innerText.split('\n').map(pulisci).filter(Boolean);
+  const cerca = nome => {
+    const i = righe.findIndex(x => x.toLowerCase().startsWith(nome.toLowerCase()));
+    if (i < 0) return '0,00 €';
+    let v = righe[i].split(':').slice(1).join(':').trim();
+    if (!v) v = righe[i+1] || '0,00 €';
+    return v.replace('EUR','€');
+  };
+  const inizio = righe.findIndex(r => r.includes('Movimenti registrati'));
+  return {
+    voci: [
+      ['Offerte incassate', cerca('Offerte incassate')],
+      ['Sponsor incassati', cerca('Sponsor incassati')],
+      ['Altri incassi', cerca('Altri incassi')],
+      ['Totale entrate', cerca('Totale entrate')],
+      ['Spese pagate', cerca('Spese pagate')]
+    ],
+    saldo: cerca('SALDO FINALE'),
+    movimenti: (inizio >= 0 ? righe.slice(inizio+1) : [])
+      .filter(r => !['Elimina','Scarica PDF','Scarica report PDF'].includes(r))
+  };
+}
+
+function generaReport(dettagliato) {
+  try {
+    const d = valoriReport();
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    const testa = () => {
+      doc.setFillColor(51,65,85); doc.rect(0,0,210,38,'F');
+      doc.setTextColor(255,255,255);
+      doc.setFont('helvetica','bold'); doc.setFontSize(20);
+      doc.text('Festa San Basilio 2027',14,17);
+      doc.setFont('helvetica','normal'); doc.setFontSize(12);
+      doc.text((dettagliato?'Report dettagliato':'Report riassuntivo')+' - '+new Date().toLocaleDateString('it-IT'),14,27);
+    };
+    testa();
+    let y = 52;
+    [...d.voci,['SALDO FINALE',d.saldo]].forEach(([nome,imp],i) => {
+      const saldo = nome === 'SALDO FINALE';
+      if (saldo) doc.setFillColor(51,65,85);
+      else if (i%2) doc.setFillColor(255,255,255);
+      else doc.setFillColor(241,245,249);
+      doc.roundedRect(14,y-7,182,13,2,2,'F');
+      doc.setTextColor(saldo?255:31,saldo?255:41,saldo?255:55);
+      doc.setFont('helvetica',saldo?'bold':'normal');
+      doc.setFontSize(saldo?13:12);
+      doc.text(nome,20,y+1.5);
+      doc.text(imp,190,y+1.5,{align:'right'});
+      y += 16;
+    });
+
+    if (dettagliato) {
+      y += 8;
+      doc.setTextColor(31,41,55);
+      doc.setFont('helvetica','bold'); doc.setFontSize(14);
+      doc.text('Movimenti registrati',14,y); y += 8;
+      doc.setFontSize(11);
+      (d.movimenti.length?d.movimenti:['Nessun movimento.']).forEach((r,i) => {
+        if (y > 278) { doc.addPage(); testa(); y = 50; }
+        if (i%2===0) { doc.setFillColor(248,250,252); doc.roundedRect(14,y-6,182,11,2,2,'F'); }
+        doc.setTextColor(31,41,55);
+        const imp = r.includes('€') && r.length < 25;
+        doc.setFont('helvetica',imp?'bold':'normal');
+        if (imp) doc.text(r,190,y+1,{align:'right'});
+        else doc.text(doc.splitTextToSize(r,170)[0],20,y+1);
+        y += 12;
+      });
+    }
+    doc.save(dettagliato?'Report-dettagliato-San-Basilio-2027.pdf':'Report-riassuntivo-San-Basilio-2027.pdf');
+  } catch(e) {
+    alert('Errore PDF: ' + e.message);
+  }
+}
+
+setInterval(() => {
+  let b = [...document.querySelectorAll('button')]
+    .find(x => x.textContent.includes('Scarica'));
+  if (!b) return;
+  if (!b.dataset.reportV5) {
+    b.dataset.reportV5 = '1';
+    b.onclick = e => {
+      e.preventDefault(); e.stopPropagation();
+      generaReport(confirm('Che report vuoi?\n\nOK = DETTAGLIATO\nAnnulla = RIASSUNTIVO'));
+    };
+  }
+}, 300);
+</script>
+  <script>
 function pdfDettagliatoBello() {
   const pulisci = s => s.replace(/[^\x20-\x7E€àèéìòùÀÈÉÌÒÙ.,:;()\/\-+']/g, '').trim();
   const righe = document.body.innerText.split('\n').map(r => pulisci(r)).filter(Boolean);
