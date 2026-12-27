@@ -19,6 +19,42 @@ button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{ba
 </style>
 </head>
 <body>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+window.addEventListener('load', () => {
+  const b = document.createElement('button');
+  b.textContent = '📄 Scarica PDF';
+  b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;padding:14px 18px;font-size:16px;font-weight:bold;box-shadow:0 4px 14px rgba(0,0,0,.25)';
+  b.onclick = () => {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF();
+    let y = 18;
+
+    doc.setFontSize(18);
+    doc.text('Festa San Basilio 2027', 14, y); y += 8;
+    doc.setFontSize(12);
+    doc.text('Report del ' + new Date().toLocaleDateString('it-IT'), 14, y); y += 12;
+
+    const testo = document.body.innerText
+      .replace('📄 Scarica PDF', '')
+      .replaceAll('€', 'EUR')
+      .split('\n')
+      .map(r => r.trim())
+      .filter(r => r && !['Elimina','Salva movimento','Esci'].includes(r));
+
+    doc.setFontSize(11);
+    for (const riga of testo) {
+      for (const pezzo of doc.splitTextToSize(riga, 182)) {
+        if (y > 282) { doc.addPage(); y = 16; }
+        doc.text(pezzo, 14, y);
+        y += 6;
+      }
+    }
+    doc.save('Report-San-Basilio-2027.pdf');
+  };
+  document.body.appendChild(b);
+});
+</script>
   <script>
 function sistemaRicevuta() {
   const tipo = [...document.querySelectorAll('select')]
