@@ -19,6 +19,60 @@ button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{ba
 </style>
 </head>
 <body>
+  <script>
+function creaPdfReport(dettagliato) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  let y = 18;
+
+  doc.setFontSize(18);
+  doc.text('Festa San Basilio 2027', 14, y); y += 8;
+  doc.setFontSize(13);
+  doc.text(dettagliato ? 'Report dettagliato' : 'Report riassuntivo', 14, y); y += 7;
+  doc.setFontSize(12);
+  doc.text('Del ' + new Date().toLocaleDateString('it-IT'), 14, y); y += 12;
+
+  let righe = document.body.innerText
+    .replace('📄 Scarica PDF', '')
+    .replaceAll('€', 'EUR')
+    .split('\n')
+    .map(r => r.trim())
+    .filter(r => r && !['Elimina','Salva movimento','Esci'].includes(r));
+
+  if (!dettagliato) {
+    righe = [...new Set(righe.filter(r =>
+      /(offerte|spese|saldo|totale|entrate|uscite|incassat|pagat|rimanenza|cassa)/i.test(r)
+    ))];
+    if (!righe.length) righe = ['Nessun totale trovato in pagina.'];
+  }
+
+  doc.setFontSize(11);
+  for (const riga of righe) {
+    for (const pezzo of doc.splitTextToSize(riga, 182)) {
+      if (y > 282) { doc.addPage(); y = 16; }
+      doc.text(pezzo, 14, y);
+      y += 6;
+    }
+  }
+  doc.save(dettagliato
+    ? 'Report-dettagliato-San-Basilio-2027.pdf'
+    : 'Report-riassuntivo-San-Basilio-2027.pdf');
+}
+
+setInterval(() => {
+  const b = [...document.querySelectorAll('button')]
+    .find(x => x.textContent.includes('Scarica PDF'));
+  if (b && !b.dataset.sceltaReport) {
+    b.dataset.sceltaReport = '1';
+    b.onclick = () => {
+      const dettagliato = confirm(
+        'Che report vuoi?\n\nOK = DETTAGLIATO\nAnnulla = RIASSUNTIVO'
+      );
+      creaPdfReport(dettagliato);
+    };
+  }
+}, 500);
+</script>
   <style>
     * { box-sizing: border-box !important; }
   input, select, textarea {
