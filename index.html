@@ -20,6 +20,78 @@ button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{ba
 </head>
 <body>
   <script>
+function pdfRiassuntivoBello() {
+  const righe = document.body.innerText.split('\n').map(r => r.trim());
+  const cerca = nome => {
+    const r = righe.find(x => x.toLowerCase().startsWith(nome.toLowerCase()) && x.includes(':'));
+    return r ? r.split(':').slice(1).join(':').trim().replace('EUR','€') : '0,00 €';
+  };
+
+  const voci = [
+    ['Offerte incassate', cerca('Totale Offerte incassate')],
+    ['Sponsor incassati', cerca('Totale Sponsor incassati')],
+    ['Altri incassi', cerca('Totale Altri incassi')],
+    ['Totale entrate', cerca('Totale entrate')],
+    ['Spese pagate', cerca('Totale spese')]
+  ];
+  const saldo = cerca('Saldo finale');
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  doc.setFillColor(51,65,85);
+  doc.rect(0,0,210,38,'F');
+  doc.setTextColor(255,255,255);
+  doc.setFont('helvetica','bold'); doc.setFontSize(20);
+  doc.text('Festa San Basilio 2027', 14, 17);
+  doc.setFont('helvetica','normal'); doc.setFontSize(12);
+  doc.text('Report riassuntivo  •  ' + new Date().toLocaleDateString('it-IT'), 14, 27);
+
+  let y = 52;
+  voci.forEach(([nome, importo], i) => {
+    const totale = nome === 'Totale entrate';
+    doc.setFillColor(totale ? 226 : (i % 2 ? 255 : 241),
+                     totale ? 232 : (i % 2 ? 255 : 245),
+                     totale ? 240 : (i % 2 ? 255 : 249));
+    doc.roundedRect(14, y-7, 182, 13, 2, 2, 'F');
+    doc.setTextColor(31,41,55);
+    doc.setFont('helvetica', totale ? 'bold' : 'normal');
+    doc.setFontSize(12);
+    doc.text(nome, 20, y+1.5);
+    doc.text(importo, 190, y+1.5, {align:'right'});
+    y += 16;
+  });
+
+  y += 6;
+  doc.setFillColor(51,65,85);
+  doc.roundedRect(14, y, 182, 28, 3, 3, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(13); doc.setFont('helvetica','normal');
+  doc.text('SALDO FINALE', 20, y+11);
+  doc.setFontSize(22); doc.setFont('helvetica','bold');
+  doc.text(saldo, 190, y+19, {align:'right'});
+
+  doc.setTextColor(100,116,139);
+  doc.setFontSize(9); doc.setFont('helvetica','normal');
+  doc.text('Generato dall’app Festa San Basilio 2027', 105, 285, {align:'center'});
+
+  doc.save('Report-riassuntivo-San-Basilio-2027.pdf');
+}
+
+setInterval(() => {
+  const b = [...document.querySelectorAll('button')]
+    .find(x => x.textContent.includes('Scarica PDF'));
+  if (b && !b.dataset.reportBello) {
+    b.dataset.reportBello = '1';
+    b.onclick = () => {
+      const dettagliato = confirm('Che report vuoi?\n\nOK = DETTAGLIATO\nAnnulla = RIASSUNTIVO');
+      if (dettagliato) creaPdfReport(true);
+      else pdfRiassuntivoBello();
+    };
+  }
+}, 400);
+</script>
+  <script>
 function creaPdfReport(dettagliato) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF();
