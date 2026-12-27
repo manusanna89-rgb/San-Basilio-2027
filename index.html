@@ -19,6 +19,21 @@ button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{ba
 </style>
 </head>
 <body>
+  <style>
+    * { box-sizing: border-box !important; }
+  input, select, textarea {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  input[type="date"] {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    text-align: left !important;
+    padding-left: 14px !important;
+    margin: 0 !important;
+    display: block !important;
+  }
+</style>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
 window.addEventListener('load', () => {
