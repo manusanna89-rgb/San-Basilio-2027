@@ -7,564 +7,32 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-body{font-family:Arial,sans-serif;background:#f4f1ea;margin:0;padding:16px;color:#222}
-.card{background:#fff;border-radius:16px;padding:18px;margin:14px auto;max-width:760px;box-shadow:0 2px 10px #0002}
-h1,h2{text-align:center} input,select,textarea,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #ccc;box-sizing:border-box;font-size:16px}
-button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{background:#444} button.light{background:#e8e0d0;color:#222}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.total{background:#faf6ee;border-radius:12px;padding:12px;text-align:center}
-.total b{font-size:22px;display:block}.mov{border-bottom:1px solid #eee;padding:10px 0}.small{font-size:13px;color:#666}
-.hidden{display:none}.row{display:flex;gap:8px}.row button{flex:1}
-@media print{body{background:#fff}.no-print{display:none}.card{box-shadow:none;max-width:none}}
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#eef0f2;margin:0;padding:16px;color:#1f2937}
+.card{background:#fff;border:1px solid #dde1e6;border-radius:16px;padding:18px;margin:14px auto;max-width:760px;box-shadow:0 2px 10px rgba(31,41,55,.08)}
+h1,h2{text-align:center;color:#1f2937}
+input,select,textarea,button{width:100%;max-width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #cfd6de;font-size:16px;background:#fff;color:#1f2937}
+input[type="date"]{-webkit-appearance:none;appearance:none;text-align:left;display:block}
+input:focus,select:focus,textarea:focus{outline:2px solid #94a3b8;border-color:#64748b}
+button{background:#334155;color:#fff;border:0;font-weight:bold;cursor:pointer}
+button:active{background:#1e293b}
+button.second{background:#64748b}
+button.light{background:#e2e8f0;color:#1f2937}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.total{background:#f1f5f9;border-radius:12px;padding:12px;text-align:center}
+.total b{font-size:22px;display:block;margin-top:4px}
+.mov{border-bottom:1px solid #e5e7eb;padding:10px 0}
+.small{font-size:13px;color:#64748b}
+.hidden{display:none}
+.row{display:flex;gap:8px}.row button{flex:1}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:99}
+.modal .box{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:380px;text-align:center}
 </style>
 </head>
 <body>
-  <script>
-function valoriReport() {
-  const pulisci = s => s.replace(/[^\x20-\x7E€àèéìòùÀÈÉÌÒÙ.,:;()\/\-+']/g,'').trim();
-  const righe = document.body.innerText.split('\n').map(pulisci).filter(Boolean);
-  const cerca = nome => {
-    const i = righe.findIndex(x => x.toLowerCase().startsWith(nome.toLowerCase()));
-    if (i < 0) return '0,00 €';
-    let v = righe[i].split(':').slice(1).join(':').trim();
-    if (!v) v = righe[i+1] || '0,00 €';
-    return v.replace('EUR','€');
-  };
-  const inizio = righe.findIndex(r => r.includes('Movimenti registrati'));
-  return {
-    voci: [
-      ['Offerte incassate', cerca('Offerte incassate')],
-      ['Sponsor incassati', cerca('Sponsor incassati')],
-      ['Altri incassi', cerca('Altri incassi')],
-      ['Totale entrate', cerca('Totale entrate')],
-      ['Spese pagate', cerca('Spese pagate')]
-    ],
-    saldo: cerca('SALDO FINALE'),
-    movimenti: (inizio >= 0 ? righe.slice(inizio+1) : [])
-      .filter(r => !['Elimina','Scarica PDF','Scarica report PDF'].includes(r))
-  };
-}
 
-function generaReport(dettagliato) {
-  try {
-    const d = valoriReport();
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    const testa = () => {
-      doc.setFillColor(51,65,85); doc.rect(0,0,210,38,'F');
-      doc.setTextColor(255,255,255);
-      doc.setFont('helvetica','bold'); doc.setFontSize(20);
-      doc.text('Festa San Basilio 2027',14,17);
-      doc.setFont('helvetica','normal'); doc.setFontSize(12);
-      doc.text((dettagliato?'Report dettagliato':'Report riassuntivo')+' - '+new Date().toLocaleDateString('it-IT'),14,27);
-    };
-    testa();
-    let y = 52;
-    [...d.voci,['SALDO FINALE',d.saldo]].forEach(([nome,imp],i) => {
-      const saldo = nome === 'SALDO FINALE';
-      if (saldo) doc.setFillColor(51,65,85);
-      else if (i%2) doc.setFillColor(255,255,255);
-      else doc.setFillColor(241,245,249);
-      doc.roundedRect(14,y-7,182,13,2,2,'F');
-      doc.setTextColor(saldo?255:31,saldo?255:41,saldo?255:55);
-      doc.setFont('helvetica',saldo?'bold':'normal');
-      doc.setFontSize(saldo?13:12);
-      doc.text(nome,20,y+1.5);
-      doc.text(imp,190,y+1.5,{align:'right'});
-      y += 16;
-    });
-
-    if (dettagliato) {
-      y += 8;
-      doc.setTextColor(31,41,55);
-      doc.setFont('helvetica','bold'); doc.setFontSize(14);
-      doc.text('Movimenti registrati',14,y); y += 8;
-      doc.setFontSize(11);
-      (d.movimenti.length?d.movimenti:['Nessun movimento.']).forEach((r,i) => {
-        if (y > 278) { doc.addPage(); testa(); y = 50; }
-        if (i%2===0) { doc.setFillColor(248,250,252); doc.roundedRect(14,y-6,182,11,2,2,'F'); }
-        doc.setTextColor(31,41,55);
-        const imp = r.includes('€') && r.length < 25;
-        doc.setFont('helvetica',imp?'bold':'normal');
-        if (imp) doc.text(r,190,y+1,{align:'right'});
-        else doc.text(doc.splitTextToSize(r,170)[0],20,y+1);
-        y += 12;
-      });
-    }
-    doc.save(dettagliato?'Report-dettagliato-San-Basilio-2027.pdf':'Report-riassuntivo-San-Basilio-2027.pdf');
-  } catch(e) {
-    alert('Errore PDF: ' + e.message);
-  }
-}
-
-setInterval(() => {
-  let b = [...document.querySelectorAll('button')]
-    .find(x => x.textContent.includes('Scarica'));
-  if (!b) return;
-  if (!b.dataset.reportV5) {
-    b.dataset.reportV5 = '1';
-    b.onclick = e => {
-      e.preventDefault(); e.stopPropagation();
-      generaReport(confirm('Che report vuoi?\n\nOK = DETTAGLIATO\nAnnulla = RIASSUNTIVO'));
-    };
-  }
-}, 300);
-</script>
-  <script>
-function pdfDettagliatoBello() {
-  const pulisci = s => s.replace(/[^\x20-\x7E€àèéìòùÀÈÉÌÒÙ.,:;()\/\-+']/g, '').trim();
-  const righe = document.body.innerText.split('\n').map(r => pulisci(r)).filter(Boolean);
-
-  const cerca = nome => {
-    const i = righe.findIndex(x => x.toLowerCase().startsWith(nome.toLowerCase()));
-    if (i < 0) return '0,00 €';
-    let v = righe[i].split(':').slice(1).join(':').trim();
-    if (!v) v = righe[i + 1] || '0,00 €';
-    return v.replace('EUR', '€');
-  };
-
-  const voci = [
-    ['Offerte incassate', cerca('Offerte incassate')],
-    ['Sponsor incassati', cerca('Sponsor incassati')],
-    ['Altri incassi', cerca('Altri incassi')],
-    ['Totale entrate', cerca('Totale entrate')],
-    ['Spese pagate', cerca('Spese pagate')],
-    ['SALDO FINALE', cerca('SALDO FINALE')]
-  ];
-
-  const inizio = righe.findIndex(r => r.includes('Movimenti registrati'));
-  let movimenti = inizio >= 0 ? righe.slice(inizio + 1) : [];
-  movimenti = movimenti.filter(r =>
-    !['Elimina','Scarica PDF','Scarica report PDF'].includes(r));
-
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
-
-  const intestazione = () => {
-    doc.setFillColor(51,65,85); doc.rect(0,0,210,38,'F');
-    doc.setTextColor(255,255,255);
-    doc.setFont('helvetica','bold'); doc.setFontSize(20);
-    doc.text('Festa San Basilio 2027', 14, 17);
-    doc.setFont('helvetica','normal'); doc.setFontSize(12);
-    doc.text('Report dettagliato - ' + new Date().toLocaleDateString('it-IT'), 14, 27);
-  };
-  intestazione();
-
-  let y = 50;
-  doc.setTextColor(31,41,55);
-  doc.setFont('helvetica','bold'); doc.setFontSize(14);
-  doc.text('Riepilogo', 14, y); y += 8;
-
-  voci.forEach(([nome, importo], i) => {
-    const saldo = nome === 'SALDO FINALE';
-    if (saldo) doc.setFillColor(51,65,85);
-    else if (i % 2) doc.setFillColor(255,255,255);
-    else doc.setFillColor(241,245,249);
-    doc.roundedRect(14, y-7, 182, 12, 2, 2, 'F');
-    doc.setTextColor(saldo ? 255 : 31, saldo ? 255 : 41, saldo ? 255 : 55);
-    doc.setFont('helvetica', saldo ? 'bold' : 'normal');
-    doc.setFontSize(saldo ? 13 : 11);
-    doc.text(nome, 20, y+1);
-    doc.text(importo, 190, y+1, {align:'right'});
-    y += 14;
-  });
-
-  y += 8;
-  doc.setTextColor(31,41,55);
-  doc.setFont('helvetica','bold'); doc.setFontSize(14);
-  doc.text('Movimenti registrati', 14, y); y += 8;
-
-  if (!movimenti.length) movimenti = ['Nessun movimento.'];
-  doc.setFontSize(11);
-  movimenti.forEach((riga, i) => {
-    if (y > 278) { doc.addPage(); intestazione(); y = 50; }
-    const importo = /€/.test(riga) && riga.length < 25;
-    if (i % 2 === 0) {
-      doc.setFillColor(248,250,252);
-      doc.roundedRect(14, y-6, 182, 11, 2, 2, 'F');
-    }
-    doc.setTextColor(31,41,55);
-    doc.setFont('helvetica', importo ? 'bold' : 'normal');
-    if (importo) doc.text(riga, 190, y+1, {align:'right'});
-    else doc.text(doc.splitTextToSize(riga, 170)[0], 20, y+1);
-    y += 12;
-  });
-
-  doc.setTextColor(100,116,139);
-  doc.setFontSize(9); doc.setFont('helvetica','normal');
-  doc.text("Generato dall'app Festa San Basilio 2027", 105, 290, {align:'center'});
-  doc.save('Report-dettagliato-San-Basilio-2027.pdf');
-}
-
-setInterval(() => {
-  const b = [...document.querySelectorAll('button')]
-    .find(x => x.textContent.includes('Scarica PDF') || x.textContent.includes('Scarica report'));
-  if (b && !b.dataset.reportBello3) {
-    b.dataset.reportBello3 = '1';
-    b.onclick = () => {
-      const dettagliato = confirm('Che report vuoi?\n\nOK = DETTAGLIATO\nAnnulla = RIASSUNTIVO');
-      if (dettagliato) pdfDettagliatoBello();
-      else pdfRiassuntivoBello2();
-    };
-  }
-}, 300);
-</script>
-  <script>
-function pdfRiassuntivoBello2() {
-  const righe = document.body.innerText.split('\n').map(r => r.trim()).filter(Boolean);
-  const cerca = nome => {
-    const i = righe.findIndex(x => x.toLowerCase().startsWith(nome.toLowerCase()));
-    if (i < 0) return '0,00 €';
-    let v = righe[i].split(':').slice(1).join(':').trim();
-    if (!v) v = righe[i + 1] || '0,00 €';
-    return v.replace('EUR', '€');
-  };
-
-  const voci = [
-    ['Offerte incassate', cerca('Totale Offerte incassate')],
-    ['Sponsor incassati', cerca('Totale Sponsor incassati')],
-    ['Altri incassi', cerca('Totale Altri incassi')],
-    ['Totale entrate', cerca('Totale entrate')],
-    ['Spese pagate', cerca('Totale spese')]
-  ];
-  const saldo = cerca('Saldo finale');
-
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
-  doc.setFillColor(51,65,85); doc.rect(0,0,210,38,'F');
-  doc.setTextColor(255,255,255);
-  doc.setFont('helvetica','bold'); doc.setFontSize(20);
-  doc.text('Festa San Basilio 2027', 14, 17);
-  doc.setFont('helvetica','normal'); doc.setFontSize(12);
-  doc.text('Report riassuntivo - ' + new Date().toLocaleDateString('it-IT'), 14, 27);
-
-  let y = 52;
-  voci.forEach(([nome, importo], i) => {
-    const totale = nome === 'Totale entrate';
-    if (totale) doc.setFillColor(226,232,240);
-    else if (i % 2) doc.setFillColor(255,255,255);
-    else doc.setFillColor(241,245,249);
-    doc.roundedRect(14, y-7, 182, 13, 2, 2, 'F');
-    doc.setTextColor(31,41,55);
-    doc.setFont('helvetica', totale ? 'bold' : 'normal');
-    doc.setFontSize(12);
-    doc.text(nome, 20, y+1.5);
-    doc.text(importo, 190, y+1.5, {align:'right'});
-    y += 16;
-  });
-
-  y += 6;
-  doc.setFillColor(51,65,85);
-  doc.roundedRect(14, y, 182, 28, 3, 3, 'F');
-  doc.setTextColor(255,255,255);
-  doc.setFontSize(13); doc.setFont('helvetica','normal');
-  doc.text('SALDO FINALE', 20, y+11);
-  doc.setFontSize(22); doc.setFont('helvetica','bold');
-  doc.text(saldo, 190, y+19, {align:'right'});
-
-  doc.setTextColor(100,116,139);
-  doc.setFontSize(9); doc.setFont('helvetica','normal');
-  doc.text("Generato dall'app Festa San Basilio 2027", 105, 285, {align:'center'});
-  doc.save('Report-riassuntivo-San-Basilio-2027.pdf');
-}
-
-setInterval(() => {
-  const b = [...document.querySelectorAll('button')]
-    .find(x => x.textContent.includes('Scarica PDF'));
-  if (b && !b.dataset.reportBello2) {
-    b.dataset.reportBello2 = '1';
-    b.onclick = () => {
-      const dettagliato = confirm('Che report vuoi?\n\nOK = DETTAGLIATO\nAnnulla = RIASSUNTIVO');
-      if (dettagliato) creaPdfReport(true);
-      else pdfRiassuntivoBello2();
-    };
-  }
-}, 300);
-</script>
-  <script>
-function pdfRiassuntivoBello() {
-  const righe = document.body.innerText.split('\n').map(r => r.trim());
-  const cerca = nome => {
-    const r = righe.find(x => x.toLowerCase().startsWith(nome.toLowerCase()) && x.includes(':'));
-    return r ? r.split(':').slice(1).join(':').trim().replace('EUR','€') : '0,00 €';
-  };
-
-  const voci = [
-    ['Offerte incassate', cerca('Totale Offerte incassate')],
-    ['Sponsor incassati', cerca('Totale Sponsor incassati')],
-    ['Altri incassi', cerca('Totale Altri incassi')],
-    ['Totale entrate', cerca('Totale entrate')],
-    ['Spese pagate', cerca('Totale spese')]
-  ];
-  const saldo = cerca('Saldo finale');
-
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
-
-  doc.setFillColor(51,65,85);
-  doc.rect(0,0,210,38,'F');
-  doc.setTextColor(255,255,255);
-  doc.setFont('helvetica','bold'); doc.setFontSize(20);
-  doc.text('Festa San Basilio 2027', 14, 17);
-  doc.setFont('helvetica','normal'); doc.setFontSize(12);
-  doc.text('Report riassuntivo  •  ' + new Date().toLocaleDateString('it-IT'), 14, 27);
-
-  let y = 52;
-  voci.forEach(([nome, importo], i) => {
-    const totale = nome === 'Totale entrate';
-    doc.setFillColor(totale ? 226 : (i % 2 ? 255 : 241),
-                     totale ? 232 : (i % 2 ? 255 : 245),
-                     totale ? 240 : (i % 2 ? 255 : 249));
-    doc.roundedRect(14, y-7, 182, 13, 2, 2, 'F');
-    doc.setTextColor(31,41,55);
-    doc.setFont('helvetica', totale ? 'bold' : 'normal');
-    doc.setFontSize(12);
-    doc.text(nome, 20, y+1.5);
-    doc.text(importo, 190, y+1.5, {align:'right'});
-    y += 16;
-  });
-
-  y += 6;
-  doc.setFillColor(51,65,85);
-  doc.roundedRect(14, y, 182, 28, 3, 3, 'F');
-  doc.setTextColor(255,255,255);
-  doc.setFontSize(13); doc.setFont('helvetica','normal');
-  doc.text('SALDO FINALE', 20, y+11);
-  doc.setFontSize(22); doc.setFont('helvetica','bold');
-  doc.text(saldo, 190, y+19, {align:'right'});
-
-  doc.setTextColor(100,116,139);
-  doc.setFontSize(9); doc.setFont('helvetica','normal');
-  doc.text('Generato dall’app Festa San Basilio 2027', 105, 285, {align:'center'});
-
-  doc.save('Report-riassuntivo-San-Basilio-2027.pdf');
-}
-
-setInterval(() => {
-  const b = [...document.querySelectorAll('button')]
-    .find(x => x.textContent.includes('Scarica PDF'));
-  if (b && !b.dataset.reportBello) {
-    b.dataset.reportBello = '1';
-    b.onclick = () => {
-      const dettagliato = confirm('Che report vuoi?\n\nOK = DETTAGLIATO\nAnnulla = RIASSUNTIVO');
-      if (dettagliato) creaPdfReport(true);
-      else pdfRiassuntivoBello();
-    };
-  }
-}, 400);
-</script>
-  <script>
-function creaPdfReport(dettagliato) {
-  const { jsPDF } = window.jspdf;
-  const doc = new jsPDF();
-  let y = 18;
-
-  doc.setFontSize(18);
-  doc.text('Festa San Basilio 2027', 14, y); y += 8;
-  doc.setFontSize(13);
-  doc.text(dettagliato ? 'Report dettagliato' : 'Report riassuntivo', 14, y); y += 7;
-  doc.setFontSize(12);
-  doc.text('Del ' + new Date().toLocaleDateString('it-IT'), 14, y); y += 12;
-
-  let righe = document.body.innerText
-    .replace('📄 Scarica PDF', '')
-    .replaceAll('€', 'EUR')
-    .split('\n')
-    .map(r => r.trim())
-    .filter(r => r && !['Elimina','Salva movimento','Esci'].includes(r));
-
-  if (!dettagliato) {
-    righe = [...new Set(righe.filter(r =>
-      /(offerte|spese|saldo|totale|entrate|uscite|incassat|pagat|rimanenza|cassa)/i.test(r)
-    ))];
-    if (!righe.length) righe = ['Nessun totale trovato in pagina.'];
-  }
-
-  doc.setFontSize(11);
-  for (const riga of righe) {
-    for (const pezzo of doc.splitTextToSize(riga, 182)) {
-      if (y > 282) { doc.addPage(); y = 16; }
-      doc.text(pezzo, 14, y);
-      y += 6;
-    }
-  }
-  doc.save(dettagliato
-    ? 'Report-dettagliato-San-Basilio-2027.pdf'
-    : 'Report-riassuntivo-San-Basilio-2027.pdf');
-}
-
-setInterval(() => {
-  const b = [...document.querySelectorAll('button')]
-    .find(x => x.textContent.includes('Scarica PDF'));
-  if (b && !b.dataset.sceltaReport) {
-    b.dataset.sceltaReport = '1';
-    b.onclick = () => {
-      const dettagliato = confirm(
-        'Che report vuoi?\n\nOK = DETTAGLIATO\nAnnulla = RIASSUNTIVO'
-      );
-      creaPdfReport(dettagliato);
-    };
-  }
-}, 500);
-</script>
-  <style>
-    * { box-sizing: border-box !important; }
-  input, select, textarea {
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-  input[type="date"] {
-    -webkit-appearance: none !important;
-    appearance: none !important;
-    text-align: left !important;
-    padding-left: 14px !important;
-    margin: 0 !important;
-    display: block !important;
-  }
-</style>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-<script>
-window.addEventListener('load', () => {
-  const b = document.createElement('button');
-  b.textContent = '📄 Scarica PDF';
-  b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:9999;padding:14px 18px;font-size:16px;font-weight:bold;box-shadow:0 4px 14px rgba(0,0,0,.25)';
-  b.onclick = () => {
-    const { jsPDF } = window.jspdf;
-    const doc = new jsPDF();
-    let y = 18;
-
-    doc.setFontSize(18);
-    doc.text('Festa San Basilio 2027', 14, y); y += 8;
-    doc.setFontSize(12);
-    doc.text('Report del ' + new Date().toLocaleDateString('it-IT'), 14, y); y += 12;
-
-    const testo = document.body.innerText
-      .replace('📄 Scarica PDF', '')
-      .replaceAll('€', 'EUR')
-      .split('\n')
-      .map(r => r.trim())
-      .filter(r => r && !['Elimina','Salva movimento','Esci'].includes(r));
-
-    doc.setFontSize(11);
-    for (const riga of testo) {
-      for (const pezzo of doc.splitTextToSize(riga, 182)) {
-        if (y > 282) { doc.addPage(); y = 16; }
-        doc.text(pezzo, 14, y);
-        y += 6;
-      }
-    }
-    doc.save('Report-San-Basilio-2027.pdf');
-  };
-  document.body.appendChild(b);
-});
-</script>
-  <script>
-function sistemaRicevuta() {
-  const tipo = [...document.querySelectorAll('select')]
-    .find(s => s.textContent.includes('Offerte incassate'));
-  const campo = [...document.querySelectorAll('input')]
-    .find(i => i.placeholder.includes('Da chi arriva') ||
-               i.placeholder.includes('Numero ricevuta'));
-  if (!tipo || !campo) return;
-
-  const testo = tipo.options[tipo.selectedIndex]?.textContent || '';
-  if (testo.includes('Offerte')) {
-    campo.placeholder = 'Numero ricevuta (es. 001)';
-    campo.inputMode = 'numeric';
-  } else {
-    campo.placeholder = 'Da chi arriva / a chi è stato pagato';
-    campo.inputMode = 'text';
-  }
-
-  if (!campo.dataset.okRicevuta) {
-    campo.dataset.okRicevuta = '1';
-    campo.addEventListener('change', () => {
-      const t = tipo.options[tipo.selectedIndex]?.textContent || '';
-      const v = campo.value.trim();
-      if (t.includes('Offerte') && v && !v.toLowerCase().includes('ricevuta')) {
-        campo.value = 'Ricevuta n. ' + v;
-      }
-    });
-  }
-}
-document.addEventListener('change', sistemaRicevuta);
-setInterval(sistemaRicevuta, 500);
-</script>
-  <style>
-  body {
-    background: #eef0f2 !important;
-    color: #1f2937 !important;
-  }
-  h1, h2, h3, label, p, span, div {
-    color: #1f2937;
-  }
-  [class*="card"], [class*="box"], [class*="panel"],
-  [class*="container"], section, form {
-    background-color: #ffffff !important;
-    border-color: #dde1e6 !important;
-    box-shadow: 0 2px 10px rgba(31,41,55,.08) !important;
-  }
-  select, input, textarea {
-    background-color: #ffffff !important;
-    color: #1f2937 !important;
-    border: 1px solid #cfd6de !important;
-    border-radius: 10px !important;
-  }
-  select:focus, input:focus, textarea:focus {
-    outline: 2px solid #94a3b8 !important;
-    border-color: #64748b !important;
-  }
-  button {
-    background-color: #334155 !important;
-    color: #ffffff !important;
-    border: none !important;
-    border-radius: 10px !important;
-  }
-  button:active {
-    background-color: #1e293b !important;
-  }
-  a {
-    color: #334155 !important;
-  }
-</style>
-  <script>
-function aggiornaCampoOfferta() {
-  const tipo = [...document.querySelectorAll('select')]
-    .find(s => s.textContent.includes('Offerte incassate'));
-  const etichetta = [...document.querySelectorAll('label')]
-    .find(l => l.textContent.includes('Chi') || l.textContent.includes('Numero ricevuta'));
-  if (!tipo || !etichetta) return;
-
-  const campo = etichetta.parentElement.querySelector('input') ||
-                etichetta.nextElementSibling;
-  if (!campo) return;
-
-  const testoTipo = tipo.options[tipo.selectedIndex]?.textContent || '';
-  if (testoTipo.includes('Offerte')) {
-    etichetta.textContent = 'Numero ricevuta';
-    campo.placeholder = 'Es. 001';
-    campo.inputMode = 'numeric';
-  } else {
-    etichetta.textContent = 'Chi / descrizione';
-    campo.placeholder = 'Es. Famiglia Rossi / Macellaio';
-    campo.inputMode = 'text';
-  }
-
-  if (!campo.dataset.ricevuta) {
-    campo.dataset.ricevuta = '1';
-    campo.addEventListener('change', () => {
-      const t = tipo.options[tipo.selectedIndex]?.textContent || '';
-      const v = campo.value.trim();
-      if (t.includes('Offerte') && v && !v.toLowerCase().includes('ricevuta')) {
-        campo.value = 'Ricevuta n. ' + v;
-      }
-    });
-  }
-}
-document.addEventListener('change', aggiornaCampoOfferta);
-setInterval(aggiornaCampoOfferta, 800);
-aggiornaCampoOfferta();
-</script>
 <div class="card" id="authBox">
 <h1>🎉 Festa San Basilio 2027</h1>
 <input id="email" type="email" placeholder="La tua mail">
@@ -581,29 +49,29 @@ aggiornaCampoOfferta();
 </div>
 
 <div id="appBox" class="hidden">
-<div class="card no-print">
+<div class="card">
 <h1>🎉 Festa San Basilio 2027</h1>
 <p style="text-align:center">Sei entrato come <b id="myName"></b></p>
 <div class="grid" id="totals"></div>
-<button onclick="makeReport()">📄 Scarica report PDF</button>
+<button onclick="scegliReport()">📄 Scarica report PDF</button>
 <button class="second" onclick="logout()">Esci</button>
 </div>
 
-<div class="card no-print hidden" id="adminBox">
+<div class="card hidden" id="adminBox">
 <h2>👑 Approvazioni amministratore</h2>
 <div id="pendingUsers"></div>
 </div>
 
-<div class="card no-print">
+<div class="card">
 <h2 id="formTitle">➕ Nuovo movimento</h2>
-<select id="section">
+<select id="section" onchange="aggiornaCampo()">
 <option>Offerte incassate</option>
 <option>Sponsor incassati</option>
 <option>Altri incassi</option>
 <option>Spese pagate</option>
 </select>
 <input id="date" type="date">
-<input id="counterpart" placeholder="Da chi arriva / a chi è stato pagato">
+<input id="counterpart" placeholder="Numero ricevuta (es. 001)">
 <input id="amount" type="number" step="0.01" min="0" placeholder="Importo €">
 <select id="method"><option>Contanti</option><option>Bonifico</option><option>Altro</option></select>
 <textarea id="notes" placeholder="Note (facoltative)"></textarea>
@@ -611,7 +79,7 @@ aggiornaCampoOfferta();
 <button class="light hidden" id="cancelEdit" onclick="cancelEdit()">Annulla modifica</button>
 </div>
 
-<div class="card no-print">
+<div class="card">
 <h2>📋 Movimenti registrati</h2>
 <select id="filter" onchange="render()">
 <option value="">Tutte le sezioni</option>
@@ -622,7 +90,14 @@ aggiornaCampoOfferta();
 </div>
 </div>
 
-<div id="report"></div>
+<div id="reportModal" class="modal hidden">
+<div class="box">
+<h2>Che report vuoi?</h2>
+<button onclick="generaPdf(false)">📋 Riassuntivo</button>
+<button onclick="generaPdf(true)">🧾 Dettagliato</button>
+<button class="light" onclick="chiudiReport()">Annulla</button>
+</div>
+</div>
 
 <script>
 const firebaseConfig = {
@@ -645,6 +120,15 @@ const $=id=>document.getElementById(id);
 const euro=n=>Number(n||0).toLocaleString("it-IT",{style:"currency",currency:"EUR"});
 const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("date").value=new Date().toISOString().slice(0,10);
+
+function aggiornaCampo(){
+  const offerte = $("section").value === "Offerte incassate";
+  $("counterpart").placeholder = offerte
+    ? "Numero ricevuta (es. 001)"
+    : "Da chi arriva / a chi è stato pagato";
+  $("counterpart").inputMode = offerte ? "numeric" : "text";
+}
+aggiornaCampo();
 
 async function register(){
   try{
@@ -703,13 +187,17 @@ async function approve(uid){
 }
 
 async function saveMovement(){
+  let counterpart = $("counterpart").value.trim();
+  if($("section").value==="Offerte incassate" && counterpart &&
+     !counterpart.toLowerCase().includes("ricevuta"))
+    counterpart = "Ricevuta n. " + counterpart;
   const data={
-    section:$("section").value, date:$("date").value,
-    counterpart:$("counterpart").value.trim(),
+    section:$("section").value, date:$("date").value, counterpart,
     amount:Number($("amount").value), method:$("method").value,
     notes:$("notes").value.trim()
   };
-  if(!data.date||!data.counterpart||!(data.amount>0))return alert("Compila data, nome e importo.");
+  if(!data.date||!data.counterpart||!(data.amount>0))
+    return alert("Compila data, numero ricevuta/descrizione e importo.");
   if(editingId){
     await db.collection("movements").doc(editingId).update({
       ...data, updatedByName:myProfile.name, updatedByUid:me.uid,
@@ -731,16 +219,22 @@ function editMovement(id){
   editingId=id;$("formTitle").textContent="✏️ Modifica movimento";
   $("section").value=m.section;$("date").value=m.date;$("counterpart").value=m.counterpart;
   $("amount").value=m.amount;$("method").value=m.method;$("notes").value=m.notes||"";
-  $("cancelEdit").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"});
+  aggiornaCampo();
+  $("cancelEdit").classList.remove("hidden");
+  document.getElementById("formTitle").scrollIntoView({behavior:"smooth"});
 }
-function cancelEdit(){editingId=null;$("formTitle").textContent="➕ Nuovo movimento";$("cancelEdit").classList.add("hidden")}
+function cancelEdit(){
+  editingId=null;$("formTitle").textContent="➕ Nuovo movimento";
+  $("cancelEdit").classList.add("hidden");
+  $("counterpart").value="";$("amount").value="";$("notes").value="";
+}
 async function deleteMovement(id){
   if(confirm("Cancellare definitivamente questo movimento?"))
     await db.collection("movements").doc(id).delete();
 }
 function totals(){
   const t={};SECTIONS.forEach(s=>t[s]=0);
-  movements.forEach(m=>t[m.section]+=Number(m.amount||0));
+  movements.forEach(m=>{ if(t[m.section]!==undefined) t[m.section]+=Number(m.amount||0); });
   t.entrate=t["Offerte incassate"]+t["Sponsor incassati"]+t["Altri incassi"];
   t.saldo=t.entrate-t["Spese pagate"];return t;
 }
@@ -759,20 +253,102 @@ function render(){
      <button class="second" onclick="deleteMovement('${m.id}')">Cancella</button></div>`:""}
    </div>`).join("")||"<p>Nessun movimento.</p>";
 }
-function makeReport(){
-  const t=totals();
-  $("report").innerHTML=`<div class="card"><h1>Festa San Basilio 2027</h1>
-  <h2>Report economico del comitato</h2><p>Generato il ${new Date().toLocaleDateString("it-IT")} da ${esc(myProfile.name)}</p>`+
-  SECTIONS.map(s=>`<h2>${s}</h2>`+
-    movements.filter(m=>m.section===s).sort((a,b)=>a.date.localeCompare(b.date))
-    .map(m=>`<div class="mov">${esc(m.date)} · ${esc(m.counterpart)} · ${esc(m.method)} · <b>${euro(m.amount)}</b>
-    <br><span class="small">Registrato da ${esc(m.createdByName)}${m.notes?" · "+esc(m.notes):""}</span></div>`).join("")+
-    `<p><b>Totale ${s}: ${euro(t[s])}</b></p>`).join("")+
-  `<hr><h2>Totale entrate: ${euro(t.entrate)}</h2>
-   <h2>Totale spese: ${euro(t["Spese pagate"])}</h2>
-   <h1>Saldo finale: ${euro(t.saldo)}</h1>
-   <p>Firme del comitato:</p>${MEMBERS.map(m=>`<p>${m}: ______________________</p>`).join("")}</div>`;
-  setTimeout(()=>window.print(),300);
+
+/* ---------- PDF ---------- */
+function scegliReport(){$("reportModal").classList.remove("hidden")}
+function chiudiReport(){$("reportModal").classList.add("hidden")}
+
+function generaPdf(dettagliato){
+  chiudiReport();
+  try{
+    const t=totals();
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF();
+    const testa=()=>{
+      doc.setFillColor(51,65,85);doc.rect(0,0,210,38,"F");
+      doc.setTextColor(255,255,255);
+      doc.setFont("helvetica","bold");doc.setFontSize(20);
+      doc.text("Festa San Basilio 2027",14,17);
+      doc.setFont("helvetica","normal");doc.setFontSize(12);
+      doc.text((dettagliato?"Report dettagliato":"Report riassuntivo")+
+        " - "+new Date().toLocaleDateString("it-IT")+
+        " - generato da "+myProfile.name,14,27);
+    };
+    testa();
+    let y=52;
+    const voci=[
+      ["Offerte incassate",t["Offerte incassate"]],
+      ["Sponsor incassati",t["Sponsor incassati"]],
+      ["Altri incassi",t["Altri incassi"]],
+      ["Totale entrate",t.entrate],
+      ["Spese pagate",t["Spese pagate"]]
+    ];
+    voci.forEach(([nome,imp],i)=>{
+      const tot=nome==="Totale entrate";
+      if(tot)doc.setFillColor(226,232,240);
+      else if(i%2)doc.setFillColor(255,255,255);
+      else doc.setFillColor(241,245,249);
+      doc.roundedRect(14,y-7,182,13,2,2,"F");
+      doc.setTextColor(31,41,55);
+      doc.setFont("helvetica",tot?"bold":"normal");doc.setFontSize(12);
+      doc.text(nome,20,y+1.5);
+      doc.text(euro(imp),190,y+1.5,{align:"right"});
+      y+=16;
+    });
+    y+=4;
+    doc.setFillColor(51,65,85);
+    doc.roundedRect(14,y,182,26,3,3,"F");
+    doc.setTextColor(255,255,255);
+    doc.setFont("helvetica","normal");doc.setFontSize(12);
+    doc.text("SALDO FINALE",20,y+10);
+    doc.setFont("helvetica","bold");doc.setFontSize(21);
+    doc.text(euro(t.saldo),190,y+18,{align:"right"});
+    y+=38;
+
+    if(dettagliato){
+      for(const sezione of SECTIONS){
+        const lista=movements.filter(m=>m.section===sezione)
+          .sort((a,b)=>a.date.localeCompare(b.date));
+        if(y>262){doc.addPage();testa();y=50}
+        doc.setTextColor(31,41,55);
+        doc.setFont("helvetica","bold");doc.setFontSize(14);
+        doc.text(sezione,14,y);y+=8;
+        doc.setFontSize(11);
+        if(!lista.length){
+          doc.setFont("helvetica","normal");
+          doc.text("Nessun movimento.",20,y);y+=10;
+        }
+        lista.forEach((m,i)=>{
+          if(y>278){doc.addPage();testa();y=50}
+          if(i%2===0){doc.setFillColor(248,250,252);doc.roundedRect(14,y-6,182,11,2,2,"F")}
+          doc.setTextColor(31,41,55);
+          doc.setFont("helvetica","normal");
+          const riga=m.date+"  "+m.counterpart+"  ("+m.method+")"+
+            (m.notes?" - "+m.notes:"")+" - da "+(m.createdByName||"");
+          doc.text(doc.splitTextToSize(riga,138)[0],20,y+1);
+          doc.setFont("helvetica","bold");
+          doc.text(euro(m.amount),190,y+1,{align:"right"});
+          y+=12;
+        });
+        doc.setFont("helvetica","bold");doc.setFontSize(11);
+        doc.text("Totale "+sezione+": "+euro(t[sezione]),190,y+1,{align:"right"});
+        y+=14;
+      }
+      if(y>240){doc.addPage();testa();y=50}
+      doc.setTextColor(31,41,55);
+      doc.setFont("helvetica","bold");doc.setFontSize(13);
+      doc.text("Firme del comitato",14,y);y+=10;
+      doc.setFont("helvetica","normal");doc.setFontSize(11);
+      MEMBERS.forEach(m=>{doc.text(m+": ______________________",20,y);y+=9});
+    }
+
+    doc.setTextColor(100,116,139);
+    doc.setFont("helvetica","normal");doc.setFontSize(9);
+    doc.text("Generato dall'app Festa San Basilio 2027",105,290,{align:"center"});
+    doc.save(dettagliato
+      ?"Report-dettagliato-San-Basilio-2027.pdf"
+      :"Report-riassuntivo-San-Basilio-2027.pdf");
+  }catch(e){alert("Errore PDF: "+e.message)}
 }
 </script>
 </body>
