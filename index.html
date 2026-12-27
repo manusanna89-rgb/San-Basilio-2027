@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Festa San Basilio 2027</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<style>
+body{font-family:Arial,sans-serif;background:#f4f1ea;margin:0;padding:16px;color:#222}
+.card{background:#fff;border-radius:16px;padding:18px;margin:14px auto;max-width:760px;box-shadow:0 2px 10px #0002}
+h1,h2{text-align:center} input,select,textarea,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #ccc;box-sizing:border-box;font-size:16px}
+button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{background:#444} button.light{background:#e8e0d0;color:#222}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.total{background:#faf6ee;border-radius:12px;padding:12px;text-align:center}
+.total b{font-size:22px;display:block}.mov{border-bottom:1px solid #eee;padding:10px 0}.small{font-size:13px;color:#666}
+.hidden{display:none}.row{display:flex;gap:8px}.row button{flex:1}
+@media print{body{background:#fff}.no-print{display:none}.card{box-shadow:none;max-width:none}}
+</style>
+</head>
+<body>
+<div class="card" id="authBox">
+<h1>🎉 Festa San Basilio 2027</h1>
+<input id="email" type="email" placeholder="La tua mail">
+<input id="password" type="password" placeholder="La tua password">
+<button onclick="login()">Accedi</button>
+<button class="second" onclick="register()">Registrati</button>
+<p class="small">Dopo la registrazione, Emanuele dovrà approvare il tuo account e collegarlo al tuo nome.</p>
+</div>
+
+<div class="card hidden" id="pendingBox">
+<h2>⏳ Registrazione in attesa</h2>
+<p>Il tuo account è stato creato. Aspetta che Emanuele lo approvi.</p>
+<button class="second" onclick="logout()">Esci</button>
+</div>
+
+<div id="appBox" class="hidden">
+<div class="card no-print">
+<h1>🎉 Festa San Basilio 2027</h1>
+<p style="text-align:center">Sei entrato come <b id="myName"></b></p>
+<div class="grid" id="totals"></div>
+<button onclick="makeReport()">📄 Scarica report PDF</button>
+<button class="second" onclick="logout()">Esci</button>
+</div>
+
+<div class="card no-print hidden" id="adminBox">
+<h2>👑 Approvazioni amministratore</h2>
+<div id="pendingUsers"></div>
+</div>
+
+<div class="card no-print">
+<h2 id="formTitle">➕ Nuovo movimento</h2>
+<select id="section">
+<option>Offerte incassate</option>
+<option>Sponsor incassati</option>
+<option>Altri incassi</option>
+<option>Spese pagate</option>
+</select>
+<input id="date" type="date">
+<input id="counterpart" placeholder="Da chi arriva / a chi è stato pagato">
+<input id="amount" type="number" step="0.01" min="0" placeholder="Importo €">
+<select id="method"><option>Contanti</option><option>Bonifico</option><option>Altro</option></select>
+<textarea id="notes" placeholder="Note (facoltative)"></textarea>
+<button onclick="saveMovement()">Salva movimento</button>
+<button class="light hidden" id="cancelEdit" onclick="cancelEdit()">Annulla modifica</button>
+</div>
+
+<div class="card no-print">
+<h2>📋 Movimenti registrati</h2>
+<select id="filter" onchange="render()">
+<option value="">Tutte le sezioni</option>
+<option>Offerte incassate</option><option>Sponsor incassati</option>
+<option>Altri incassi</option><option>Spese pagate</option>
+</select>
+<div id="list"></div>
+</div>
+</div>
+
+<div id="report"></div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCgs75UWbkOgejvtVUm9kRI43pwFBxpGLc",
+  authDomain: "san-basilio-2k27.firebaseapp.com",
+  projectId: "san-basilio-2k27",
+  storageBucket: "san-basilio-2k27.firebasestorage.app",
+  messagingSenderId: "609635030909",
+  appId: "1:609635030909:web:50d604f56451c40dc71e14",
+  measurementId: "G-M2LEMZ2Z8G"
+};
+const ADMIN_EMAIL = "manusanna89@gmail.com";
+const MEMBERS = ["Tonino","Graziano","Sebastiano","Raffaele","Emanuele","Giovanni"];
+const SECTIONS = ["Offerte incassate","Sponsor incassati","Altri incassi","Spese pagate"];
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth(), db = firebase.firestore();
+let me=null, myProfile=null, movements=[], editingId=null;
+const $=id=>document.getElementById(id);
+const euro=n=>Number(n||0).toLocaleString("it-IT",{style:"currency",currency:"EUR"});
+const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+$("date").value=new Date().toISOString().slice(0,10);
+
+async function register(){
+  try{
+    const r=await auth.createUserWithEmailAndPassword($("email").value.trim(),$("password").value);
+    await db.collection("users").doc(r.user.uid).set({
+      email:r.user.email.toLowerCase(), name:"", approved:false,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    alert("Registrazione fatta. Ora aspetta l'approvazione di Emanuele.");
+  }catch(e){alert(e.message)}
+}
+async function login(){
+  try{await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value)}
+  catch(e){alert(e.message)}
+}
+function logout(){auth.signOut()}
+
+auth.onAuthStateChanged(async user=>{
+  me=user;
+  $("authBox").classList.toggle("hidden",!!user);
+  if(!user){$("appBox").classList.add("hidden");$("pendingBox").classList.add("hidden");return}
+  const ref=db.collection("users").doc(user.uid);
+  let snap=await ref.get();
+  if(!snap.exists){
+    await ref.set({email:user.email.toLowerCase(),name:"",approved:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    snap=await ref.get();
+  }
+  myProfile=snap.data();
+  const isAdmin=user.email.toLowerCase()===ADMIN_EMAIL;
+  if(isAdmin && !myProfile.approved){
+    await ref.update({name:"Emanuele",approved:true,admin:true});
+    myProfile={...myProfile,name:"Emanuele",approved:true,admin:true};
+  }
+  $("pendingBox").classList.toggle("hidden",!!myProfile.approved);
+  $("appBox").classList.toggle("hidden",!myProfile.approved);
+  if(!myProfile.approved)return;
+  $("myName").textContent=myProfile.name;
+  $("adminBox").classList.toggle("hidden",!isAdmin);
+  if(isAdmin)listenPending();
+  db.collection("movements").orderBy("date","desc").onSnapshot(s=>{
+    movements=s.docs.map(d=>({id:d.id,...d.data()})); render();
+  });
+});
+
+function listenPending(){
+  db.collection("users").where("approved","==",false).onSnapshot(s=>{
+    $("pendingUsers").innerHTML=s.empty?"<p>Nessuna richiesta in attesa.</p>":
+    s.docs.map(d=>`<div class="mov"><b>${esc(d.data().email)}</b>
+      <select id="name-${d.id}">${MEMBERS.map(m=>`<option>${m}</option>`).join("")}</select>
+      <button onclick="approve('${d.id}')">Approva e collega nome</button></div>`).join("");
+  });
+}
+async function approve(uid){
+  await db.collection("users").doc(uid).update({approved:true,name:$("name-"+uid).value});
+  alert("Account approvato.");
+}
+
+async function saveMovement(){
+  const data={
+    section:$("section").value, date:$("date").value,
+    counterpart:$("counterpart").value.trim(),
+    amount:Number($("amount").value), method:$("method").value,
+    notes:$("notes").value.trim()
+  };
+  if(!data.date||!data.counterpart||!(data.amount>0))return alert("Compila data, nome e importo.");
+  if(editingId){
+    await db.collection("movements").doc(editingId).update({
+      ...data, updatedByName:myProfile.name, updatedByUid:me.uid,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    cancelEdit();
+  }else{
+    await db.collection("movements").add({
+      ...data, createdByName:myProfile.name, createdByUid:me.uid,
+      createdByEmail:me.email.toLowerCase(),
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+  $("counterpart").value="";$("amount").value="";$("notes").value="";
+  alert("Movimento salvato.");
+}
+function editMovement(id){
+  const m=movements.find(x=>x.id===id); if(!m)return;
+  editingId=id;$("formTitle").textContent="✏️ Modifica movimento";
+  $("section").value=m.section;$("date").value=m.date;$("counterpart").value=m.counterpart;
+  $("amount").value=m.amount;$("method").value=m.method;$("notes").value=m.notes||"";
+  $("cancelEdit").classList.remove("hidden");window.scrollTo({top:0,behavior:"smooth"});
+}
+function cancelEdit(){editingId=null;$("formTitle").textContent="➕ Nuovo movimento";$("cancelEdit").classList.add("hidden")}
+async function deleteMovement(id){
+  if(confirm("Cancellare definitivamente questo movimento?"))
+    await db.collection("movements").doc(id).delete();
+}
+function totals(){
+  const t={};SECTIONS.forEach(s=>t[s]=0);
+  movements.forEach(m=>t[m.section]+=Number(m.amount||0));
+  t.entrate=t["Offerte incassate"]+t["Sponsor incassati"]+t["Altri incassi"];
+  t.saldo=t.entrate-t["Spese pagate"];return t;
+}
+function render(){
+  const t=totals();
+  $("totals").innerHTML=SECTIONS.map(s=>`<div class="total">${s}<b>${euro(t[s])}</b></div>`).join("")+
+  `<div class="total">Totale entrate<b>${euro(t.entrate)}</b></div>
+   <div class="total">SALDO FINALE<b>${euro(t.saldo)}</b></div>`;
+  const f=$("filter").value, isAdmin=me.email.toLowerCase()===ADMIN_EMAIL;
+  $("list").innerHTML=movements.filter(m=>!f||m.section===f).map(m=>`
+   <div class="mov"><b>${esc(m.section)}: ${euro(m.amount)}</b><br>
+   ${esc(m.date)} · ${esc(m.counterpart)} · ${esc(m.method)}<br>
+   <span class="small">Registrato da ${esc(m.createdByName)}${m.updatedByName?" · modificato da "+esc(m.updatedByName):""}${m.notes?" · "+esc(m.notes):""}</span>
+   ${(isAdmin||m.createdByUid===me.uid)?`<div class="row">
+     <button class="light" onclick="editMovement('${m.id}')">Modifica</button>
+     <button class="second" onclick="deleteMovement('${m.id}')">Cancella</button></div>`:""}
+   </div>`).join("")||"<p>Nessun movimento.</p>";
+}
+function makeReport(){
+  const t=totals();
+  $("report").innerHTML=`<div class="card"><h1>Festa San Basilio 2027</h1>
+  <h2>Report economico del comitato</h2><p>Generato il ${new Date().toLocaleDateString("it-IT")} da ${esc(myProfile.name)}</p>`+
+  SECTIONS.map(s=>`<h2>${s}</h2>`+
+    movements.filter(m=>m.section===s).sort((a,b)=>a.date.localeCompare(b.date))
+    .map(m=>`<div class="mov">${esc(m.date)} · ${esc(m.counterpart)} · ${esc(m.method)} · <b>${euro(m.amount)}</b>
+    <br><span class="small">Registrato da ${esc(m.createdByName)}${m.notes?" · "+esc(m.notes):""}</span></div>`).join("")+
+    `<p><b>Totale ${s}: ${euro(t[s])}</b></p>`).join("")+
+  `<hr><h2>Totale entrate: ${euro(t.entrate)}</h2>
+   <h2>Totale spese: ${euro(t["Spese pagate"])}</h2>
+   <h1>Saldo finale: ${euro(t.saldo)}</h1>
+   <p>Firme del comitato:</p>${MEMBERS.map(m=>`<p>${m}: ______________________</p>`).join("")}</div>`;
+  setTimeout(()=>window.print(),300);
+}
+</script>
+</body>
+</html>
