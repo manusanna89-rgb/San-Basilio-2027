@@ -19,6 +19,44 @@ button{background:#7a1f1f;color:#fff;border:0;font-weight:bold} button.second{ba
 </style>
 </head>
 <body>
+  <script>
+function aggiornaCampoOfferta() {
+  const tipo = [...document.querySelectorAll('select')]
+    .find(s => s.textContent.includes('Offerte incassate'));
+  const etichetta = [...document.querySelectorAll('label')]
+    .find(l => l.textContent.includes('Chi') || l.textContent.includes('Numero ricevuta'));
+  if (!tipo || !etichetta) return;
+
+  const campo = etichetta.parentElement.querySelector('input') ||
+                etichetta.nextElementSibling;
+  if (!campo) return;
+
+  const testoTipo = tipo.options[tipo.selectedIndex]?.textContent || '';
+  if (testoTipo.includes('Offerte')) {
+    etichetta.textContent = 'Numero ricevuta';
+    campo.placeholder = 'Es. 001';
+    campo.inputMode = 'numeric';
+  } else {
+    etichetta.textContent = 'Chi / descrizione';
+    campo.placeholder = 'Es. Famiglia Rossi / Macellaio';
+    campo.inputMode = 'text';
+  }
+
+  if (!campo.dataset.ricevuta) {
+    campo.dataset.ricevuta = '1';
+    campo.addEventListener('change', () => {
+      const t = tipo.options[tipo.selectedIndex]?.textContent || '';
+      const v = campo.value.trim();
+      if (t.includes('Offerte') && v && !v.toLowerCase().includes('ricevuta')) {
+        campo.value = 'Ricevuta n. ' + v;
+      }
+    });
+  }
+}
+document.addEventListener('change', aggiornaCampoOfferta);
+setInterval(aggiornaCampoOfferta, 800);
+aggiornaCampoOfferta();
+</script>
 <div class="card" id="authBox">
 <h1>🎉 Festa San Basilio 2027</h1>
 <input id="email" type="email" placeholder="La tua mail">
