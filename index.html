@@ -182,4 +182,174 @@ function listenPending(){
       <button onclick="approve('${d.id}')">Approva e collega nome</button></div>`).join("");
   });
 }
-async function approve
+async function approve(uid){
+  await db.collection("users").doc(uid).update({approved:true,name:$("name-"+uid).value});
+  alert("Account approvato.");
+}
+
+async function saveMovement(){
+  let counterpart = $("counterpart").value.trim();
+  if($("section").value==="Questua" && counterpart &&
+     !counterpart.toLowerCase().includes("ricevuta"))
+    counterpart = "Ricevuta n. " + counterpart;
+  const data={
+    section:$("section").value, date:$("date").value, counterpart,
+    amount:Number($("amount").value), method:$("method").value,
+    notes:$("notes").value.trim()
+  };
+  if(!data.date||!data.counterpart||!(data.amount>0))
+    return alert("Compila data, numero ricevuta/descrizione e importo.");
+  if(editingId){
+    await db.collection("movements").doc(editingId).update({
+      ...data, updatedByName:myProfile.name, updatedByUid:me.uid,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    cancelEdit();
+  }else{
+    await db.collection("movements").add({
+      ...data, createdByName:myProfile.name, createdByUid:me.uid,
+      createdByEmail:me.email.toLowerCase(),
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+  $("counterpart").value="";$("amount").value="";$("notes").value="";
+  alert("Movimento salvato.");
+}
+function editMovement(id){
+  const m=movements.find(x=>x.id===id); if(!m)return;
+  editingId=id;$("formTitle").textContent="✏️ Modifica movimento";
+  $("section").value=sezione(m);$("date").value=m.date;$("counterpart").value=m.counterpart;
+  $("amount").value=m.amount;$("method").value=m.method;$("notes").value=m.notes||"";
+  aggiornaCampo();
+  $("cancelEdit").classList.remove("hidden");
+  document.getElementById("formTitle").scrollIntoView({behavior:"smooth"});
+}
+function cancelEdit(){
+  editingId=null;$("formTitle").textContent="➕ Nuovo movimento";
+  $("cancelEdit").classList.add("hidden");
+  $("counterpart").value="";$("amount").value="";$("notes").value="";
+}
+async function deleteMovement(id){
+  if(confirm("Cancellare definitivamente questo movimento?"))
+    await db.collection("movements").doc(id).delete();
+}
+function totals(){
+  const t={};SECTIONS.forEach(s=>t[s]=0);
+  movements.forEach(m=>{ const s=sezione(m); if(t[s]!==undefined) t[s]+=Number(m.amount||0); });
+  t.entrate=t["Questua"]+t["Sponsor incassati"]+t["Altri incassi"];
+  t.saldo=t.entrate-t["Spese pagate"];return t;
+}
+function render(){
+  const t=totals();
+  $("totals").innerHTML=SECTIONS.map(s=>`<div class="total">${s}<b>${euro(t[s])}</b></div>`).join("")+
+  `<div class="total">Totale entrate<b>${euro(t.entrate)}</b></div>
+   <div class="total">SALDO FINALE<b>${euro(t.saldo)}</b></div>`;
+  const f=$("filter").value, isAdmin=me.email.toLowerCase()===ADMIN_EMAIL;
+  $("list").innerHTML=movements.filter(m=>!f||sezione(m)===f).map(m=>`
+   <div class="mov"><b>${esc(sezione(m))}: ${euro(m.amount)}</b><br>
+   ${esc(m.date)} · ${esc(m.counterpart)} · ${esc(m.method)}<br>
+   <span class="small">Registrato da ${esc(m.createdByName)}${m.updatedByName?" · modificato da "+esc(m.updatedByName):""}${m.notes?" · "+esc(m.notes):""}</span>
+   ${(isAdmin||m.createdByUid===me.uid)?`<div class="row">
+     <button class="light" onclick="editMovement('${m.id}')">Modifica</button>
+     <button class="second" onclick="deleteMovement('${m.id}')">Cancella</button></div>`:""}
+   </div>`).join("")||"<p>Nessun movimento.</p>";
+}
+
+function scegliReport(){$("reportModal").classList.remove("hidden")}
+function chiudiReport(){$("reportModal").classList.add("hidden")}
+
+function generaPdf(dettagliato){
+  chiudiReport();
+  try{
+    const t=totals();
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF();
+    const testa=()=>{
+      doc.setFillColor(51,65,85);doc.rect(0,0,210,38,"F");
+      doc.setTextColor(255,255,255);
+      doc.setFont("helvetica","bold");doc.setFontSize(20);
+      doc.text("Festa San Basilio 2027",14,17);
+      doc.setFont("helvetica","normal");doc.setFontSize(12);
+      doc.text((dettagliato?"Report dettagliato":"Report riassuntivo")+
+        " - "+new Date().toLocaleDateString("it-IT")+
+        " - generato da "+myProfile.name,14,27);
+    };
+    testa();
+    let y=52;
+    const voci=[
+      ["Questua",t["Questua"]],
+      ["Sponsor incassati",t["Sponsor incassati"]],
+      ["Altri incassi",t["Altri incassi"]],
+      ["Totale entrate",t.entrate],
+      ["Spese pagate",t["Spese pagate"]]
+    ];
+    voci.forEach(([nome,imp],i)=>{
+      const tot=nome==="Totale entrate";
+      if(tot)doc.setFillColor(226,232,240);
+      else if(i%2)doc.setFillColor(255,255,255);
+      else doc.setFillColor(241,245,249);
+      doc.roundedRect(14,y-7,182,13,2,2,"F");
+      doc.setTextColor(31,41,55);
+      doc.setFont("helvetica",tot?"bold":"normal");doc.setFontSize(12);
+      doc.text(nome,20,y+1.5);
+      doc.text(euro(imp),190,y+1.5,{align:"right"});
+      y+=16;
+    });
+    y+=4;
+    doc.setFillColor(51,65,85);
+    doc.roundedRect(14,y,182,26,3,3,"F");
+    doc.setTextColor(255,255,255);
+    doc.setFont("helvetica","normal");doc.setFontSize(12);
+    doc.text("SALDO FINALE",20,y+10);
+    doc.setFont("helvetica","bold");doc.setFontSize(21);
+    doc.text(euro(t.saldo),190,y+18,{align:"right"});
+    y+=38;
+
+    if(dettagliato){
+      for(const sec of SECTIONS){
+        const lista=movements.filter(m=>sezione(m)===sec)
+          .sort((a,b)=>a.date.localeCompare(b.date));
+        if(y>262){doc.addPage();testa();y=50}
+        doc.setTextColor(31,41,55);
+        doc.setFont("helvetica","bold");doc.setFontSize(14);
+        doc.text(sec,14,y);y+=8;
+        doc.setFontSize(11);
+        if(!lista.length){
+          doc.setFont("helvetica","normal");
+          doc.text("Nessun movimento.",20,y);y+=10;
+        }
+        lista.forEach((m,i)=>{
+          if(y>278){doc.addPage();testa();y=50}
+          if(i%2===0){doc.setFillColor(248,250,252);doc.roundedRect(14,y-6,182,11,2,2,"F")}
+          doc.setTextColor(31,41,55);
+          doc.setFont("helvetica","normal");
+          const riga=m.date+"  "+m.counterpart+"  ("+m.method+")"+
+            (m.notes?" - "+m.notes:"")+" - da "+(m.createdByName||"");
+          doc.text(doc.splitTextToSize(riga,138)[0],20,y+1);
+          doc.setFont("helvetica","bold");
+          doc.text(euro(m.amount),190,y+1,{align:"right"});
+          y+=12;
+        });
+        doc.setFont("helvetica","bold");doc.setFontSize(11);
+        doc.text("Totale "+sec+": "+euro(t[sec]),190,y+1,{align:"right"});
+        y+=14;
+      }
+      if(y>240){doc.addPage();testa();y=50}
+      doc.setTextColor(31,41,55);
+      doc.setFont("helvetica","bold");doc.setFontSize(13);
+      doc.text("Firme del comitato",14,y);y+=10;
+      doc.setFont("helvetica","normal");doc.setFontSize(11);
+      MEMBERS.forEach(m=>{doc.text(m+": ______________________",20,y);y+=9});
+    }
+
+    doc.setTextColor(100,116,139);
+    doc.setFont("helvetica","normal");doc.setFontSize(9);
+    doc.text("Generato dall'app Festa San Basilio 2027",105,290,{align:"center"});
+    doc.save(dettagliato
+      ?"Report-dettagliato-San-Basilio-2027.pdf"
+      :"Report-riassuntivo-San-Basilio-2027.pdf");
+  }catch(e){alert("Errore PDF: "+e.message)}
+}
+</script>
+</body>
+</html>
