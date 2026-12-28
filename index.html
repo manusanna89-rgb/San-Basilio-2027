@@ -71,6 +71,23 @@ button.light{background:#e2e8f0;color:#1f2937}
 <option>Spese pagate</option>
 </select>
 <input id="date" type="date">
+  <div id="groupBox">
+<select id="groupType" onchange="aggiornaGruppo()">
+<option>Gruppo 1</option>
+<option>Gruppo 2</option>
+<option>Singolo</option>
+</select>
+<div id="groupMembers"></div>
+<select id="singlePerson" class="hidden">
+<option>Tonino</option>
+<option>Graziano</option>
+<option>Sebastiano</option>
+<option>Raffaele</option>
+<option>Emanuele</option>
+<option>Giovanni</option>
+</select>
+<button type="button" class="second" onclick="salvaGruppiGiorno()">Salva gruppi di oggi</button>
+</div>
 <input id="counterpart" placeholder="Numero ricevuta (es. 001)">
 <input id="amount" type="number" step="0.01" min="0" placeholder="Importo €">
 <select id="method"><option>Contanti</option><option>Bonifico</option><option>Altro</option></select>
@@ -195,7 +212,12 @@ async function saveMovement(){
   const data={
     section:$("section").value, date:$("date").value, counterpart,
     amount:Number($("amount").value), method:$("method").value,
-    notes:$("notes").value.trim()
+    notes:$("notes").value.trim(),
+    groupType:$
+    ("section").value==="Questua"?
+    groupType.value:"", groupMembers:$
+    ("section").value==="Questua"?
+    membriSelezionati().join(", "):""
   };
   if(!data.date||!data.counterpart||!(data.amount>0))
     return alert("Compila data, numero ricevuta/descrizione e importo.");
@@ -248,7 +270,7 @@ function render(){
   $("list").innerHTML=movements.filter(m=>!f||sezione(m)===f).map(m=>`
    <div class="mov"><b>${esc(sezione(m))}: ${euro(m.amount)}</b><br>
    ${esc(m.date)} · ${esc(m.counterpart)} · ${esc(m.method)}<br>
-   <span class="small">Registrato da ${esc(m.createdByName)}${m.updatedByName?" · modificato da "+esc(m.updatedByName):""}${m.notes?" · "+esc(m.notes):""}</span>
+   ${m.groupType?`<br><span class="small">${esc(m.groupType)}: ${esc(m.groupMembers||"")}</span>`:""}<br><span class="small">Registrato da ${esc(m.createdByName)}${m.updatedByName?" · modificato da "+esc(m.updatedByName):""}${m.notes?" · "+esc(m.notes):""}</span>
    ${(isAdmin||m.createdByUid===me.uid)?`<div class="row">
      <button class="light" onclick="editMovement('${m.id}')">Modifica</button>
      <button class="second" onclick="deleteMovement('${m.id}')">Cancella</button></div>`:""}
@@ -324,7 +346,7 @@ function generaPdf(dettagliato){
           doc.setTextColor(31,41,55);
           doc.setFont("helvetica","normal");
           const riga=m.date+"  "+m.counterpart+"  ("+m.method+")"+
-            (m.notes?" - "+m.notes:"")+" - da "+(m.createdByName||"");
+           (m.groupType?" - "+m.groupType+": "+(m.groupMembers||""):"")+ (m.notes?" - "+m.notes:"")+" - da "+(m.createdByName||"");
           doc.text(doc.splitTextToSize(riga,138)[0],20,y+1);
           doc.setFont("helvetica","bold");
           doc.text(euro(m.amount),190,y+1,{align:"right"});
@@ -350,6 +372,39 @@ function generaPdf(dettagliato){
       :"Report-riassuntivo-San-Basilio-2027.pdf");
   }catch(e){alert("Errore PDF: "+e.message)}
 }
+<script>
+const NOMI=["Tonino","Graziano","Sebastiano","Raffaele","Emanuele","Giovanni"];
+let gruppiGiorno={gruppo1:[],gruppo2:[]};
+function membriSelezionati(){
+ if(groupType.value=="Singolo")return[singlePerson.value];
+ return[...document.querySelectorAll(".compGruppo:checked")].map(x=>x.value);
+}
+function aggiornaGruppo(){
+ singlePerson.classList.toggle("hidden",groupType.value!="Singolo");
+ groupMembers.classList.toggle("hidden",groupType.value=="Singolo");
+ let attuali=groupType.value=="Gruppo 2"?gruppiGiorno.gruppo2:gruppiGiorno.gruppo1;
+ groupMembers.innerHTML="<b>Componenti "+groupType.value+" (scegline 3)</b><br>"+NOMI.map(n=>'<label style="display:block;text-align:left"><input type="checkbox" class="compGruppo" value="'+n+'" '+(attuali.includes(n)?"checked":"")+' onchange="cambiaComponenti()"> '+n+"</label>").join("");
+}
+function cambiaComponenti(){
+ let scelti=membriSelezionati();
+ if(scelti.length>3){alert("Massimo 3 persone per gruppo");aggiornaGruppo();return;}
+ let altri=NOMI.filter(n=>!scelti.includes(n));
+ if(groupType.value=="Gruppo 1"){gruppiGiorno.gruppo1=scelti;gruppiGiorno.gruppo2=altri;}
+ else{gruppiGiorno.gruppo2=scelti;gruppiGiorno.gruppo1=altri;}
+}
+async function salvaGruppiGiorno(){
+ cambiaComponenti();
+ if(gruppiGiorno.gruppo1.length!=3){alert("Seleziona prima 3 persone");return;}
+ await db.collection("gruppi").doc(date.value).set(gruppiGiorno);
+ alert("Gruppi salvati: Gruppo 1: "+gruppiGiorno.gruppo1.join(", ")+" | Gruppo 2: "+gruppiGiorno.gruppo2.join(", "));
+}
+async function caricaGruppiGiorno(){
+ let d=await db.collection("gruppi").doc(date.value).get();
+ gruppiGiorno=d.exists?d.data():{gruppo1:[],gruppo2:[]};
+ aggiornaGruppo();
+}
+date.addEventListener("change",caricaGruppiGiorno);
+</script>  
 </script>
 </body>
 </html>
