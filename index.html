@@ -375,7 +375,7 @@ function generaPdf(dettagliato){
           if(i%2===0){doc.setFillColor(248,250,252);doc.roundedRect(14,y-6,182,11,2,2,"F")}
           doc.setTextColor(31,41,55);
           doc.setFont("helvetica","normal");
-          const riga=m.date+"  "+m.counterpart+"  ("+m.method+")"+(m.groupType?" - "+m.groupType+": "+(m.groupMembers||""):"")+(m.notes?" - "+m.notes:"")+" - da "+(m.createdByName||"");
+          const riga=m.date+"  "+m.counterpart+"  ("+m.method+")"+(m.groupType?" - "+m.groupType+": "+(m.groupMembers||""):"")+(m.notes?" - "+m.notes:"");
           doc.text(doc.splitTextToSize(riga,138)[0],20,y+1);
           doc.setFont("helvetica","bold");
           doc.text(euro(m.amount),190,y+1,{align:"right"});
