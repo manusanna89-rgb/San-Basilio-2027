@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Festa San Basilio 2027</title>
+<title>Questua</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -36,7 +36,7 @@ button.light{background:#e2e8f0;color:#1f2937}
 <body>
 
 <div class="card" id="authBox">
-<h1>🎉 Festa San Basilio 2027</h1>
+<h1>🎉 Questua</h1>
 <input id="email" type="email" placeholder="La tua mail">
 <input id="password" type="password" placeholder="La tua password">
 <button onclick="login()">Accedi</button>
@@ -52,7 +52,7 @@ button.light{background:#e2e8f0;color:#1f2937}
 
 <div id="appBox" class="hidden">
 <div class="card">
-<h1>🎉 Festa San Basilio 2027</h1>
+<h1>🎉 Questua</h1>
 <p style="text-align:center">Sei entrato come <b id="myName"></b></p>
 <div class="grid" id="totals"></div>
 <button onclick="scegliReport()">📄 Scarica report PDF</button>
@@ -333,7 +333,7 @@ function generaPdf(dettagliato){
       doc.setFillColor(51,65,85);doc.rect(0,0,210,38,"F");
       doc.setTextColor(255,255,255);
       doc.setFont("helvetica","bold");doc.setFontSize(20);
-      doc.text("Festa San Basilio 2027",14,17);
+      doc.text("Questua",14,17);
       doc.setFont("helvetica","normal");doc.setFontSize(12);
       doc.text((dettagliato?"Report dettagliato":"Report riassuntivo")+" - "+new Date().toLocaleDateString("it-IT")+" - generato da "+myProfile.name,14,27);
     };
@@ -394,8 +394,8 @@ function generaPdf(dettagliato){
     }
     doc.setTextColor(100,116,139);
     doc.setFont("helvetica","normal");doc.setFontSize(9);
-    doc.text("Generato dall'app Festa San Basilio 2027",105,290,{align:"center"});
-    doc.save(dettagliato?"Report-dettagliato-San-Basilio-2027.pdf":"Report-riassuntivo-San-Basilio-2027.pdf");
+    doc.text("Generato dall'app Questua",105,290,{align:"center"});
+    doc.save(dettagliato?"Report-dettagliato-Questua.pdf":"Report-riassuntivo-Questua.pdf");
   }catch(e){alert("Errore PDF: "+e.message)}
 }
 </script>
