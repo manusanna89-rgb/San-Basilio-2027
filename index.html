@@ -3,49 +3,75 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>San Basilio 2027</title>
+<title>Festa San Basilio 2027</title>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-body{font-family:Arial,sans-serif;background:#f4f1ea;margin:0;padding:16px;color:#222}
-.card{background:#fff;border-radius:16px;padding:18px;margin:0 auto 16px;max-width:720px;box-shadow:0 2px 10px #0002}
-h1,h2{text-align:center}input,select,textarea,button{width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #ccc;font-size:16px;box-sizing:border-box}
-button{background:#7a1f1f;color:#fff;border:0;font-weight:bold}.second{background:#444}.light{background:#ddd;color:#222}
-.hidden{display:none}.small{font-size:13px;color:#555}.item{border-bottom:1px solid #eee;padding:12px 0}
-.total{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #eee}
-label{display:block;text-align:left;padding:5px 0}label input{width:auto}
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#eef0f2;margin:0;padding:16px;color:#1f2937}
+.card{background:#fff;border:1px solid #dde1e6;border-radius:16px;padding:18px;margin:14px auto;max-width:760px;box-shadow:0 2px 10px rgba(31,41,55,.08)}
+h1,h2{text-align:center;color:#1f2937}
+input,select,textarea,button{width:100%;max-width:100%;padding:13px;margin:6px 0;border-radius:10px;border:1px solid #cfd6de;font-size:16px;background:#fff;color:#1f2937}
+input[type="date"]{-webkit-appearance:none;appearance:none;text-align:left;display:block}
+input:focus,select:focus,textarea:focus{outline:2px solid #94a3b8;border-color:#64748b}
+button{background:#334155;color:#fff;border:0;font-weight:bold;cursor:pointer}
+button:active{background:#1e293b}
+button.second{background:#64748b}
+button.light{background:#e2e8f0;color:#1f2937}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.total{background:#f1f5f9;border-radius:12px;padding:12px;text-align:center}
+.total b{font-size:22px;display:block;margin-top:4px}
+.mov{border-bottom:1px solid #e5e7eb;padding:10px 0}
+.small{font-size:13px;color:#64748b}
+.hidden{display:none!important}
+.row{display:flex;gap:8px}.row button{flex:1}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:20px;z-index:99}
+.modal .box{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:380px;text-align:center}
 </style>
 </head>
 <body>
-<div class="card" id="loginBox">
-<h1>San Basilio 2027</h1>
-<input id="email" type="email" placeholder="Email">
-<input id="password" type="password" placeholder="Password">
+
+<div class="card" id="authBox">
+<h1>🎉 Festa San Basilio 2027</h1>
+<input id="email" type="email" placeholder="La tua mail">
+<input id="password" type="password" placeholder="La tua password">
 <button onclick="login()">Accedi</button>
 <button class="second" onclick="register()">Registrati</button>
-<p class="small" id="loginMsg"></p>
+<p class="small">Dopo la registrazione, Emanuele dovrà approvare il tuo account e collegarlo al tuo nome.</p>
 </div>
 
-<div class="card hidden" id="appBox">
-<h1>San Basilio 2027</h1>
-<p class="small" id="who"></p>
-<h2>Totali</h2>
-<div id="totals"></div>
+<div class="card hidden" id="pendingBox">
+<h2>⏳ Registrazione in attesa</h2>
+<p>Il tuo account è stato creato. Aspetta che Emanuele lo approvi.</p>
+<button class="second" onclick="logout()">Esci</button>
+</div>
 
-<h2>Nuovo movimento</h2>
+<div id="appBox" class="hidden">
+<div class="card">
+<h1>🎉 Festa San Basilio 2027</h1>
+<p style="text-align:center">Sei entrato come <b id="myName"></b></p>
+<div class="grid" id="totals"></div>
+<button onclick="scegliReport()">📄 Scarica report PDF</button>
+<button class="second" onclick="logout()">Esci</button>
+</div>
+
+<div class="card hidden" id="adminBox">
+<h2>👑 Approvazioni amministratore</h2>
+<div id="pendingUsers"></div>
+</div>
+
+<div class="card">
+<h2 id="formTitle">➕ Nuovo movimento</h2>
 <select id="section" onchange="aggiornaCampo()">
 <option>Questua</option>
 <option>Sponsor incassati</option>
-<option>Altre entrate</option>
-<option>Spese</option>
+<option>Altri incassi</option>
+<option>Spese pagate</option>
 </select>
-<input id="counterpart" placeholder="Numero ricevuta (es. 001)">
-<input id="amount" type="number" step="0.01" placeholder="Importo euro">
 <input id="date" type="date">
-
-<div id="groupBox">
+  <div id="groupBox">
 <select id="groupType" onchange="aggiornaGruppo()">
 <option>Gruppo 1</option>
 <option>Gruppo 2</option>
@@ -53,183 +79,332 @@ label{display:block;text-align:left;padding:5px 0}label input{width:auto}
 </select>
 <div id="groupMembers"></div>
 <select id="singlePerson" class="hidden">
-<option>Tonino</option><option>Graziano</option><option>Sebastiano</option>
-<option>Raffaele</option><option>Emanuele</option><option>Giovanni</option>
+<option>Tonino</option>
+<option>Graziano</option>
+<option>Sebastiano</option>
+<option>Raffaele</option>
+<option>Emanuele</option>
+<option>Giovanni</option>
 </select>
-<button type="button" class="second" onclick="salvaGruppiGiorno()">Salva gruppi di questa giornata</button>
+<button type="button" class="second" onclick="salvaGruppiGiorno()">Salva gruppi di oggi</button>
+</div>
+<input id="counterpart" placeholder="Numero ricevuta (es. 001)">
+<input id="amount" type="number" step="0.01" min="0" placeholder="Importo €">
+<select id="method"><option>Contanti</option><option>Bonifico</option><option>Altro</option></select>
+<textarea id="notes" placeholder="Note (facoltative)"></textarea>
+<button onclick="saveMovement()">Salva movimento</button>
+<button class="light hidden" id="cancelEdit" onclick="cancelEdit()">Annulla modifica</button>
 </div>
 
-<textarea id="notes" placeholder="Note"></textarea>
-<button onclick="saveMovement()">Salva</button>
-<button class="second" onclick="generaPdf()">Report PDF</button>
-<button class="light" onclick="auth.signOut()">Esci</button>
-
-<h2>Movimenti</h2>
+<div class="card">
+<h2>📋 Movimenti registrati</h2>
+<select id="filter" onchange="render()">
+<option value="">Tutte le sezioni</option>
+<option>Questua</option><option>Sponsor incassati</option>
+<option>Altri incassi</option><option>Spese pagate</option>
+</select>
 <div id="list"></div>
+</div>
+</div>
+
+<div id="reportModal" class="modal hidden">
+<div class="box">
+<h2>Che report vuoi?</h2>
+<button onclick="generaPdf(false)">📋 Riassuntivo</button>
+<button onclick="generaPdf(true)">🧾 Dettagliato</button>
+<button class="light" onclick="chiudiReport()">Annulla</button>
+</div>
 </div>
 
 <script>
-const firebaseConfig={
-apiKey:"AIzaSyCgs75UWbkOgejvtVUm9kRI43pwFBxpGLc",
-authDomain:"san-basilio-2k27.firebaseapp.com",
-projectId:"san-basilio-2k27",
-storageBucket:"san-basilio-2k27.firebasestorage.app",
-messagingSenderId:"609635030909",
-appId:"1:609635030909:web:50d604f56451c40dc71e14",
-measurementId:"G-M2LEMZ2Z8G"
+const firebaseConfig = {
+  apiKey: "AIzaSyCgs75UWbkOgejvtVUm9kRI43pwFBxpGLc",
+  authDomain: "san-basilio-2k27.firebaseapp.com",
+  projectId: "san-basilio-2k27",
+  storageBucket: "san-basilio-2k27.firebasestorage.app",
+  messagingSenderId: "609635030909",
+  appId: "1:609635030909:web:50d604f56451c40dc71e14",
+  measurementId: "G-M2LEMZ2Z8G"
 };
-const ADMIN_EMAIL="manusanna89@gmail.com";
-const MEMBERS=["Tonino","Graziano","Sebastiano","Raffaele","Emanuele","Giovanni"];
-const SECTIONS=["Questua","Sponsor incassati","Altre entrate","Spese"];
+const ADMIN_EMAIL = "manusanna89@gmail.com";
+const MEMBERS = ["Tonino","Graziano","Sebastiano","Raffaele","Emanuele","Giovanni"];
+const SECTIONS = ["Questua","Sponsor incassati","Altri incassi","Spese pagate"];
+const sezione = m => m.section === "Offerte incassate" ? "Questua" : m.section;
+
 firebase.initializeApp(firebaseConfig);
-const auth=firebase.auth(),db=firebase.firestore();
-let me=null,myProfile=null,movements=[];
-let gruppiGiorno={gruppo1:[],gruppo2:[]};
+const auth = firebase.auth(), db = firebase.firestore();
+let me=null, myProfile=null, movements=[], editingId=null;
 const $=id=>document.getElementById(id);
 const euro=n=>Number(n||0).toLocaleString("it-IT",{style:"currency",currency:"EUR"});
 const esc=s=>String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 $("date").value=new Date().toISOString().slice(0,10);
 
 function aggiornaCampo(){
-const q=$("section").value==="Questua";
-$("counterpart").placeholder=q?"Numero ricevuta (es. 001)":"Da chi arriva / a chi e stato pagato";
-$("groupBox").classList.toggle("hidden",!q);
-if(q)caricaGruppiGiorno();
+  const questua = $("section").value === "Questua";
+  $("counterpart").placeholder = questua
+    ? "Numero ricevuta (es. 001)"
+    : "Da chi arriva / a chi è stato pagato";
+  $("counterpart").inputMode = questua ? "numeric" : "text";
 }
-function membriSelezionati(){
-if($("groupType").value==="Singolo")return[$("singlePerson").value];
-return Array.from(document.querySelectorAll(".compGruppo:checked")).map(x=>x.value);
-}
-function aggiornaGruppo(){
-const tipo=$("groupType").value;
-$("singlePerson").classList.toggle("hidden",tipo!=="Singolo");
-$("groupMembers").classList.toggle("hidden",tipo==="Singolo");
-const attuali=tipo==="Gruppo 2"?gruppiGiorno.gruppo2:gruppiGiorno.gruppo1;
-let html="<b>Componenti "+tipo+" (scegline 3)</b>";
-MEMBERS.forEach(n=>{
-html+='<label><input type="checkbox" class="compGruppo" value="'+n+'" '+(attuali.includes(n)?"checked":"")+' onchange="cambiaComponenti()"> '+n+"</label>";
-});
-$("groupMembers").innerHTML=html;
-}
-function cambiaComponenti(){
-const scelti=membriSelezionati();
-if(scelti.length>3){alert("Massimo 3 persone per gruppo");aggiornaGruppo();return;}
-const altri=MEMBERS.filter(n=>!scelti.includes(n));
-if($("groupType").value==="Gruppo 1"){gruppiGiorno.gruppo1=scelti;gruppiGiorno.gruppo2=altri;}
-else if($("groupType").value==="Gruppo 2"){gruppiGiorno.gruppo2=scelti;gruppiGiorno.gruppo1=altri;}
-}
-async function salvaGruppiGiorno(){
-cambiaComponenti();
-if(gruppiGiorno.gruppo1.length!==3){alert("Seleziona prima 3 persone");return;}
-await db.collection("gruppi").doc($("date").value).set(gruppiGiorno);
-alert("Gruppo 1: "+gruppiGiorno.gruppo1.join(", ")+"\nGruppo 2: "+gruppiGiorno.gruppo2.join(", "));
-}
-async function caricaGruppiGiorno(){
-if(!$("date").value)return;
-const d=await db.collection("gruppi").doc($("date").value).get();
-gruppiGiorno=d.exists?d.data():{gruppo1:[],gruppo2:[]};
-aggiornaGruppo();
-}
-$("date").addEventListener("change",caricaGruppiGiorno);
+aggiornaCampo();
 
 async function register(){
-try{
-const r=await auth.createUserWithEmailAndPassword($("email").value.trim(),$("password").value);
-await db.collection("users").doc(r.user.uid).set({email:r.user.email.toLowerCase(),name:"",approved:r.user.email.toLowerCase()===ADMIN_EMAIL,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-}catch(e){alert(e.message);}
+  try{
+    const r=await auth.createUserWithEmailAndPassword($("email").value.trim(),$("password").value);
+    await db.collection("users").doc(r.user.uid).set({
+      email:r.user.email.toLowerCase(), name:"", approved:false,
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    alert("Registrazione fatta. Ora aspetta l'approvazione di Emanuele.");
+  }catch(e){alert(e.message)}
 }
 async function login(){
-try{await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value);}
-catch(e){alert("Accesso non riuscito: "+e.message);}
+  try{await auth.signInWithEmailAndPassword($("email").value.trim(),$("password").value)}
+  catch(e){alert(e.message)}
 }
+function logout(){auth.signOut()}
+
 auth.onAuthStateChanged(async user=>{
-me=user;
-if(!user){$("loginBox").classList.remove("hidden");$("appBox").classList.add("hidden");return;}
-const doc=await db.collection("users").doc(user.uid).get();
-myProfile=doc.exists?doc.data():{email:user.email,approved:user.email.toLowerCase()===ADMIN_EMAIL};
-if(!myProfile.approved && user.email.toLowerCase()!==ADMIN_EMAIL){
-$("loginMsg").textContent="Account in attesa di approvazione.";
-await auth.signOut();return;
+  me=user;
+  $("authBox").classList.toggle("hidden",!!user);
+  if(!user){$("appBox").classList.add("hidden");$("pendingBox").classList.add("hidden");return}
+  const ref=db.collection("users").doc(user.uid);
+  let snap=await ref.get();
+  if(!snap.exists){
+    await ref.set({email:user.email.toLowerCase(),name:"",approved:false,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    snap=await ref.get();
+  }
+  myProfile=snap.data();
+  const isAdmin=user.email.toLowerCase()===ADMIN_EMAIL;
+  if(isAdmin && !myProfile.approved){
+    await ref.update({name:"Emanuele",approved:true,admin:true});
+    myProfile={...myProfile,name:"Emanuele",approved:true,admin:true};
+  }
+  $("pendingBox").classList.toggle("hidden",!!myProfile.approved);
+  $("appBox").classList.toggle("hidden",!myProfile.approved);
+  if(!myProfile.approved)return;
+  $("myName").textContent=myProfile.name;
+  $("adminBox").classList.toggle("hidden",!isAdmin);
+  if(isAdmin)listenPending();
+  db.collection("movements").orderBy("date","desc").onSnapshot(s=>{
+    movements=s.docs.map(d=>({id:d.id,...d.data()})); render();
+  });
+});
+
+function listenPending(){
+  db.collection("users").where("approved","==",false).onSnapshot(s=>{
+    $("pendingUsers").innerHTML=s.empty?"<p>Nessuna richiesta in attesa.</p>":
+    s.docs.map(d=>`<div class="mov"><b>${esc(d.data().email)}</b>
+      <select id="name-${d.id}">${MEMBERS.map(m=>`<option>${m}</option>`).join("")}</select>
+      <button onclick="approve('${d.id}')">Approva e collega nome</button></div>`).join("");
+  });
 }
-$("loginBox").classList.add("hidden");
-$("appBox").classList.remove("hidden");
-$("who").textContent="Accesso: "+user.email;
-aggiornaCampo();
-db.collection("movements").orderBy("date","desc").onSnapshot(s=>{
-movements=s.docs.map(d=>Object.assign({id:d.id},d.data()));
-render();
-});
-});
+async function approve(uid){
+  await db.collection("users").doc(uid).update({approved:true,name:$("name-"+uid).value});
+  alert("Account approvato.");
+}
 
 async function saveMovement(){
-const section=$("section").value;
-const amount=Number($("amount").value);
-if(!amount||!$("date").value){alert("Inserisci importo e data");return;}
-let groupType="",groupMembers="";
-if(section==="Questua"){
-groupType=$("groupType").value;
-const membri=membriSelezionati();
-const richiesti=groupType==="Singolo"?1:3;
-if(membri.length!==richiesti){alert(groupType==="Singolo"?"Seleziona la persona":"Seleziona 3 persone per il gruppo");return;}
-groupMembers=membri.join(", ");
-if(groupType!=="Singolo"){cambiaComponenti();await db.collection("gruppi").doc($("date").value).set(gruppiGiorno);}
+  let counterpart = $("counterpart").value.trim();
+  if($("section").value==="Questua" && counterpart &&
+     !counterpart.toLowerCase().includes("ricevuta"))
+    counterpart = "Ricevuta n. " + counterpart;
+  const data={
+    section:$("section").value, date:$("date").value, counterpart,
+    amount:Number($("amount").value), method:$("method").value,
+    notes:$("notes").value.trim(),
+    groupType:$
+    ("section").value==="Questua"?
+    groupType.value:"", groupMembers:$
+    ("section").value==="Questua"?
+    membriSelezionati().join(", "):""
+  };
+  if(!data.date||!data.counterpart||!(data.amount>0))
+    return alert("Compila data, numero ricevuta/descrizione e importo.");
+  if(editingId){
+    await db.collection("movements").doc(editingId).update({
+      ...data, updatedByName:myProfile.name, updatedByUid:me.uid,
+      updatedAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+    cancelEdit();
+  }else{
+    await db.collection("movements").add({
+      ...data, createdByName:myProfile.name, createdByUid:me.uid,
+      createdByEmail:me.email.toLowerCase(),
+      createdAt:firebase.firestore.FieldValue.serverTimestamp()
+    });
+  }
+  $("counterpart").value="";$("amount").value="";$("notes").value="";
+  alert("Movimento salvato.");
 }
-await db.collection("movements").add({
-section:section,
-counterpart:$("counterpart").value.trim(),
-amount:amount,
-date:$("date").value,
-notes:$("notes").value.trim(),
-groupType:groupType,
-groupMembers:groupMembers,
-createdBy:me.email,
-createdAt:firebase.firestore.FieldValue.serverTimestamp()
-});
-$("counterpart").value="";$("amount").value="";$("notes").value="";
-alert("Salvato");
+function editMovement(id){
+  const m=movements.find(x=>x.id===id); if(!m)return;
+  editingId=id;$("formTitle").textContent="✏️ Modifica movimento";
+  $("section").value=sezione(m);$("date").value=m.date;$("counterpart").value=m.counterpart;
+  $("amount").value=m.amount;$("method").value=m.method;$("notes").value=m.notes||"";
+  aggiornaCampo();
+  $("cancelEdit").classList.remove("hidden");
+  document.getElementById("formTitle").scrollIntoView({behavior:"smooth"});
 }
-
+function cancelEdit(){
+  editingId=null;$("formTitle").textContent="➕ Nuovo movimento";
+  $("cancelEdit").classList.add("hidden");
+  $("counterpart").value="";$("amount").value="";$("notes").value="";
+}
+async function deleteMovement(id){
+  if(confirm("Cancellare definitivamente questo movimento?"))
+    await db.collection("movements").doc(id).delete();
+}
+function totals(){
+  const t={};SECTIONS.forEach(s=>t[s]=0);
+  movements.forEach(m=>{ const s=sezione(m); if(t[s]!==undefined) t[s]+=Number(m.amount||0); });
+  t.entrate=t["Questua"]+t["Sponsor incassati"]+t["Altri incassi"];
+  t.saldo=t.entrate-t["Spese pagate"];return t;
+}
 function render(){
-let html="",entrate=0,spese=0;
-SECTIONS.forEach(s=>{
-const tot=movements.filter(m=>m.section===s).reduce((a,m)=>a+Number(m.amount||0),0);
-if(s==="Spese")spese=tot;else entrate+=tot;
-html+='<div class="total"><span>'+s+'</span><b>'+euro(tot)+"</b></div>";
-});
-html+='<div class="total"><span>Saldo</span><b>'+euro(entrate-spese)+"</b></div>";
-$("totals").innerHTML=html;
-$("list").innerHTML=movements.map(m=>{
-let gruppo=m.groupType?'<br><span class="small">'+esc(m.groupType)+": "+esc(m.groupMembers)+"</span>":"";
-return '<div class="item"><b>'+esc(m.section)+"</b> - "+euro(m.amount)+"<br>"+
-esc(m.date)+" - "+esc(m.counterpart)+gruppo+
-'<br><span class="small">Registrato da '+esc(m.createdBy)+"</span>"+
-(m.notes?"<br>"+esc(m.notes):"")+"</div>";
-}).join("");
+  const t=totals();
+  $("totals").innerHTML=SECTIONS.map(s=>`<div class="total">${s}<b>${euro(t[s])}</b></div>`).join("")+
+  `<div class="total">Totale entrate<b>${euro(t.entrate)}</b></div>
+   <div class="total">SALDO FINALE<b>${euro(t.saldo)}</b></div>`;
+  const f=$("filter").value, isAdmin=me.email.toLowerCase()===ADMIN_EMAIL;
+  $("list").innerHTML=movements.filter(m=>!f||sezione(m)===f).map(m=>`
+   <div class="mov"><b>${esc(sezione(m))}: ${euro(m.amount)}</b><br>
+   ${esc(m.date)} · ${esc(m.counterpart)} · ${esc(m.method)}<br>
+   ${m.groupType?`<br><span class="small">${esc(m.groupType)}: ${esc(m.groupMembers||"")}</span>`:""}<br><span class="small">Registrato da ${esc(m.createdByName)}${m.updatedByName?" · modificato da "+esc(m.updatedByName):""}${m.notes?" · "+esc(m.notes):""}</span>
+   ${(isAdmin||m.createdByUid===me.uid)?`<div class="row">
+     <button class="light" onclick="editMovement('${m.id}')">Modifica</button>
+     <button class="second" onclick="deleteMovement('${m.id}')">Cancella</button></div>`:""}
+   </div>`).join("")||"<p>Nessun movimento.</p>";
 }
 
-function generaPdf(){
-const doc=new window.jspdf.jsPDF();
-let y=15;
-doc.setFontSize(16);doc.text("San Basilio 2027 - Report",14,y);y+=10;
-doc.setFontSize(11);
-SECTIONS.forEach(s=>{
-const tot=movements.filter(m=>m.section===s).reduce((a,m)=>a+Number(m.amount||0),0);
-doc.text(s+": "+euro(tot),14,y);y+=7;
-});
-y+=5;doc.text("Dettaglio movimenti",14,y);y+=8;
-movements.forEach(m=>{
-let riga=m.date+" - "+m.section+" - "+(m.counterpart||"")+" - "+euro(m.amount);
-if(m.groupType)riga+=" - "+m.groupType+": "+(m.groupMembers||"");
-if(m.notes)riga+=" - "+m.notes;
-const righe=doc.splitTextToSize(riga,180);
-righe.forEach(r=>{
-if(y>280){doc.addPage();y=15;}
-doc.text(r,14,y);y+=6;
-});
-});
-doc.save("report-san-basilio-2027.pdf");
+function scegliReport(){$("reportModal").classList.remove("hidden")}
+function chiudiReport(){$("reportModal").classList.add("hidden")}
+
+function generaPdf(dettagliato){
+  chiudiReport();
+  try{
+    const t=totals();
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF();
+    const testa=()=>{
+      doc.setFillColor(51,65,85);doc.rect(0,0,210,38,"F");
+      doc.setTextColor(255,255,255);
+      doc.setFont("helvetica","bold");doc.setFontSize(20);
+      doc.text("Festa San Basilio 2027",14,17);
+      doc.setFont("helvetica","normal");doc.setFontSize(12);
+      doc.text((dettagliato?"Report dettagliato":"Report riassuntivo")+
+        " - "+new Date().toLocaleDateString("it-IT")+
+        " - generato da "+myProfile.name,14,27);
+    };
+    testa();
+    let y=52;
+    const voci=[
+      ["Questua",t["Questua"]],
+      ["Sponsor incassati",t["Sponsor incassati"]],
+      ["Altri incassi",t["Altri incassi"]],
+      ["Totale entrate",t.entrate],
+      ["Spese pagate",t["Spese pagate"]]
+    ];
+    voci.forEach(([nome,imp],i)=>{
+      const tot=nome==="Totale entrate";
+      if(tot)doc.setFillColor(226,232,240);
+      else if(i%2)doc.setFillColor(255,255,255);
+      else doc.setFillColor(241,245,249);
+      doc.roundedRect(14,y-7,182,13,2,2,"F");
+      doc.setTextColor(31,41,55);
+      doc.setFont("helvetica",tot?"bold":"normal");doc.setFontSize(12);
+      doc.text(nome,20,y+1.5);
+      doc.text(euro(imp),190,y+1.5,{align:"right"});
+      y+=16;
+    });
+    y+=4;
+    doc.setFillColor(51,65,85);
+    doc.roundedRect(14,y,182,26,3,3,"F");
+    doc.setTextColor(255,255,255);
+    doc.setFont("helvetica","normal");doc.setFontSize(12);
+    doc.text("SALDO FINALE",20,y+10);
+    doc.setFont("helvetica","bold");doc.setFontSize(21);
+    doc.text(euro(t.saldo),190,y+18,{align:"right"});
+    y+=38;
+
+    if(dettagliato){
+      for(const sec of SECTIONS){
+        const lista=movements.filter(m=>sezione(m)===sec)
+          .sort((a,b)=>a.date.localeCompare(b.date));
+        if(y>262){doc.addPage();testa();y=50}
+        doc.setTextColor(31,41,55);
+        doc.setFont("helvetica","bold");doc.setFontSize(14);
+        doc.text(sec,14,y);y+=8;
+        doc.setFontSize(11);
+        if(!lista.length){
+          doc.setFont("helvetica","normal");
+          doc.text("Nessun movimento.",20,y);y+=10;
+        }
+        lista.forEach((m,i)=>{
+          if(y>278){doc.addPage();testa();y=50}
+          if(i%2===0){doc.setFillColor(248,250,252);doc.roundedRect(14,y-6,182,11,2,2,"F")}
+          doc.setTextColor(31,41,55);
+          doc.setFont("helvetica","normal");
+          const riga=m.date+"  "+m.counterpart+"  ("+m.method+")"+
+           (m.groupType?" - "+m.groupType+": "+(m.groupMembers||""):"")+ (m.notes?" - "+m.notes:"")+" - da "+(m.createdByName||"");
+          doc.text(doc.splitTextToSize(riga,138)[0],20,y+1);
+          doc.setFont("helvetica","bold");
+          doc.text(euro(m.amount),190,y+1,{align:"right"});
+          y+=12;
+        });
+        doc.setFont("helvetica","bold");doc.setFontSize(11);
+        doc.text("Totale "+sec+": "+euro(t[sec]),190,y+1,{align:"right"});
+        y+=14;
+      }
+      if(y>240){doc.addPage();testa();y=50}
+      doc.setTextColor(31,41,55);
+      doc.setFont("helvetica","bold");doc.setFontSize(13);
+      doc.text("Firme del comitato",14,y);y+=10;
+      doc.setFont("helvetica","normal");doc.setFontSize(11);
+      MEMBERS.forEach(m=>{doc.text(m+": ______________________",20,y);y+=9});
+    }
+
+    doc.setTextColor(100,116,139);
+    doc.setFont("helvetica","normal");doc.setFontSize(9);
+    doc.text("Generato dall'app Festa San Basilio 2027",105,290,{align:"center"});
+    doc.save(dettagliato
+      ?"Report-dettagliato-San-Basilio-2027.pdf"
+      :"Report-riassuntivo-San-Basilio-2027.pdf");
+  }catch(e){alert("Errore PDF: "+e.message)}
 }
-aggiornaCampo();
+<script>
+const NOMI=["Tonino","Graziano","Sebastiano","Raffaele","Emanuele","Giovanni"];
+let gruppiGiorno={gruppo1:[],gruppo2:[]};
+function membriSelezionati(){
+ if(groupType.value=="Singolo")return[singlePerson.value];
+ return[...document.querySelectorAll(".compGruppo:checked")].map(x=>x.value);
+}
+function aggiornaGruppo(){
+ singlePerson.classList.toggle("hidden",groupType.value!="Singolo");
+ groupMembers.classList.toggle("hidden",groupType.value=="Singolo");
+ let attuali=groupType.value=="Gruppo 2"?gruppiGiorno.gruppo2:gruppiGiorno.gruppo1;
+ groupMembers.innerHTML="<b>Componenti "+groupType.value+" (scegline 3)</b><br>"+NOMI.map(n=>'<label style="display:block;text-align:left"><input type="checkbox" class="compGruppo" value="'+n+'" '+(attuali.includes(n)?"checked":"")+' onchange="cambiaComponenti()"> '+n+"</label>").join("");
+}
+function cambiaComponenti(){
+ let scelti=membriSelezionati();
+ if(scelti.length>3){alert("Massimo 3 persone per gruppo");aggiornaGruppo();return;}
+ let altri=NOMI.filter(n=>!scelti.includes(n));
+ if(groupType.value=="Gruppo 1"){gruppiGiorno.gruppo1=scelti;gruppiGiorno.gruppo2=altri;}
+ else{gruppiGiorno.gruppo2=scelti;gruppiGiorno.gruppo1=altri;}
+}
+async function salvaGruppiGiorno(){
+ cambiaComponenti();
+ if(gruppiGiorno.gruppo1.length!=3){alert("Seleziona prima 3 persone");return;}
+ await db.collection("gruppi").doc(date.value).set(gruppiGiorno);
+ alert("Gruppi salvati: Gruppo 1: "+gruppiGiorno.gruppo1.join(", ")+" | Gruppo 2: "+gruppiGiorno.gruppo2.join(", "));
+}
+async function caricaGruppiGiorno(){
+ let d=await db.collection("gruppi").doc(date.value).get();
+ gruppiGiorno=d.exists?d.data():{gruppo1:[],gruppo2:[]};
+ aggiornaGruppo();
+}
+date.addEventListener("change",caricaGruppiGiorno);
+</script>  
 </script>
 </body>
 </html>
