@@ -31,6 +31,7 @@ button.light{background:#e2e8f0;color:#1f2937}
 .modal .box{background:#fff;border-radius:16px;padding:20px;width:100%;max-width:380px;text-align:center}
 #groupMembers label{display:block;text-align:left;padding:6px 0}
 #groupMembers input{width:auto}
+#singleBox{background:#f1f5f9;border-radius:10px;padding:13px;margin:6px 0;text-align:center}
 </style>
 </head>
 <body>
@@ -74,21 +75,17 @@ button.light{background:#e2e8f0;color:#1f2937}
 </select>
 <input id="date" type="date">
 <div id="groupBox">
-<select id="groupMode" onchange="cambiaModalita()">
-<option value="2x3">2 gruppi da 3 persone</option>
-<option value="3x2">3 gruppi da 2 persone</option>
+<select id="groupType" onchange="aggiornaGruppo()">
+<option value="gruppo1">Gruppo 1</option>
+<option value="gruppo2">Gruppo 2</option>
+<option value="gruppo1da2">Gruppo 1 (da 2)</option>
+<option value="gruppo2da2">Gruppo 2 (da 2)</option>
+<option value="gruppo3da2">Gruppo 3 (da 2)</option>
 <option value="singolo">Singolo</option>
 </select>
-<select id="groupType" onchange="aggiornaGruppo()">
-<option>Gruppo 1</option>
-<option>Gruppo 2</option>
-</select>
 <div id="groupMembers"></div>
-<select id="singlePerson" class="hidden">
-<option>Tonino</option><option>Graziano</option><option>Sebastiano</option>
-<option>Raffaele</option><option>Emanuele</option><option>Giovanni</option>
-</select>
-<button type="button" class="second" onclick="salvaGruppiGiorno()">Salva gruppi di oggi</button>
+<div id="singleBox" class="hidden">Singolo: <b id="singleName"></b></div>
+<button type="button" class="second" id="saveGroupsBtn" onclick="salvaGruppiGiorno()">Salva gruppi di oggi</button>
 </div>
 <input id="counterpart" placeholder="Numero ricevuta (es. 001)">
 <input id="amount" type="number" step="0.01" min="0" placeholder="Importo €">
@@ -131,12 +128,20 @@ const firebaseConfig = {
 const ADMIN_EMAIL = "manusanna89@gmail.com";
 const MEMBERS = ["Tonino","Graziano","Sebastiano","Raffaele","Emanuele","Giovanni"];
 const SECTIONS = ["Questua","Sponsor incassati","Altri incassi","Spese pagate"];
+const TIPI = {
+  gruppo1:{label:"Gruppo 1",max:3},
+  gruppo2:{label:"Gruppo 2",max:3},
+  gruppo1da2:{label:"Gruppo 1 (da 2)",max:2},
+  gruppo2da2:{label:"Gruppo 2 (da 2)",max:2},
+  gruppo3da2:{label:"Gruppo 3 (da 2)",max:2},
+  singolo:{label:"Singolo",max:1}
+};
 const sezione = m => m.section === "Offerte incassate" ? "Questua" : m.section;
 
 firebase.initializeApp(firebaseConfig);
 const auth = firebase.auth(), db = firebase.firestore();
 let me=null, myProfile=null, movements=[], editingId=null;
-let gruppiGiorno={mode:"2x3",gruppo1:[],gruppo2:[],gruppo3:[]};
+let gruppiGiorno={gruppo1:[],gruppo2:[],gruppo1da2:[],gruppo2da2:[],gruppo3da2:[]};
 let nonCaricareGruppi=false;
 const $=id=>document.getElementById(id);
 const euro=n=>Number(n||0).toLocaleString("it-IT",{style:"currency",currency:"EUR"});
@@ -150,64 +155,46 @@ function aggiornaCampo(){
   $("groupBox").classList.toggle("hidden",!questua);
   if(questua) caricaGruppiGiorno();
 }
-function dimensioneGruppo(){ return $("groupMode").value==="3x2" ? 2 : 3; }
-function chiaveGruppo(){
-  return {"Gruppo 1":"gruppo1","Gruppo 2":"gruppo2","Gruppo 3":"gruppo3"}[$("groupType").value];
-}
+function tipo(){ return TIPI[$("groupType").value]; }
 function membriSelezionati(){
-  if($("groupMode").value==="singolo") return [$("singlePerson").value];
+  if($("groupType").value==="singolo") return myProfile&&myProfile.name ? [myProfile.name] : [];
   return [...document.querySelectorAll(".compGruppo:checked")].map(x=>x.value);
 }
-function cambiaModalita(){
-  const mode=$("groupMode").value;
-  gruppiGiorno={mode,gruppo1:[],gruppo2:[],gruppo3:[]};
-  aggiornaGruppo();
-}
 function aggiornaGruppo(){
-  const mode=$("groupMode").value;
-  const singolo=mode==="singolo";
-  $("singlePerson").classList.toggle("hidden",!singolo);
-  $("groupType").classList.toggle("hidden",singolo);
+  const singolo=$("groupType").value==="singolo";
+  $("singleBox").classList.toggle("hidden",!singolo);
   $("groupMembers").classList.toggle("hidden",singolo);
-  if(singolo) return;
-  const opzioni=mode==="3x2" ? ["Gruppo 1","Gruppo 2","Gruppo 3"] : ["Gruppo 1","Gruppo 2"];
-  const attuale=$("groupType").value;
-  $("groupType").innerHTML=opzioni.map(o=>"<option>"+o+"</option>").join("");
-  if(opzioni.includes(attuale)) $("groupType").value=attuale;
-  const attuali=gruppiGiorno[chiaveGruppo()]||[];
-  $("groupMembers").innerHTML="<b>Componenti "+$("groupType").value+" (scegline "+dimensioneGruppo()+")</b><br>"+
+  $("saveGroupsBtn").classList.toggle("hidden",singolo);
+  if(singolo){
+    $("singleName").textContent=myProfile?myProfile.name:"";
+    return;
+  }
+  const attuali=gruppiGiorno[$("groupType").value]||[];
+  $("groupMembers").innerHTML="<b>Componenti "+tipo().label+" (scegline "+tipo().max+")</b><br>"+
     MEMBERS.map(n=>'<label><input type="checkbox" class="compGruppo" value="'+n+'" '+(attuali.includes(n)?"checked":"")+' onchange="cambiaComponenti()"> '+n+"</label>").join("");
 }
 function cambiaComponenti(){
   const scelti=membriSelezionati();
-  const max=dimensioneGruppo();
-  if(scelti.length>max){alert("Massimo "+max+" persone per gruppo");aggiornaGruppo();return;}
-  const chiave=chiaveGruppo();
-  gruppiGiorno.mode=$("groupMode").value;
+  if(scelti.length>tipo().max){alert("Massimo "+tipo().max+" persone per gruppo");aggiornaGruppo();return;}
+  const chiave=$("groupType").value;
   gruppiGiorno[chiave]=scelti;
-  if($("groupMode").value==="2x3"){
-    const altri=MEMBERS.filter(n=>!scelti.includes(n));
-    if(chiave==="gruppo1") gruppiGiorno.gruppo2=altri;
-    else gruppiGiorno.gruppo1=altri;
-    gruppiGiorno.gruppo3=[];
-  }else{
-    ["gruppo1","gruppo2","gruppo3"].forEach(k=>{
+  if(chiave==="gruppo1") gruppiGiorno.gruppo2=MEMBERS.filter(n=>!scelti.includes(n));
+  if(chiave==="gruppo2") gruppiGiorno.gruppo1=MEMBERS.filter(n=>!scelti.includes(n));
+  if(chiave.endsWith("da2")){
+    ["gruppo1da2","gruppo2da2","gruppo3da2"].forEach(k=>{
       if(k!==chiave) gruppiGiorno[k]=(gruppiGiorno[k]||[]).filter(n=>!scelti.includes(n));
     });
   }
 }
 function testoGruppi(){
-  if(gruppiGiorno.mode==="3x2")
-    return "Gruppo 1: "+(gruppiGiorno.gruppo1.join(", ")||"da scegliere")+
-      " | Gruppo 2: "+(gruppiGiorno.gruppo2.join(", ")||"da scegliere")+
-      " | Gruppo 3: "+(gruppiGiorno.gruppo3.join(", ")||"da scegliere");
-  return "Gruppo 1: "+gruppiGiorno.gruppo1.join(", ")+" | Gruppo 2: "+gruppiGiorno.gruppo2.join(", ");
+  const parti=Object.keys(TIPI).filter(k=>k!=="singolo"&&(gruppiGiorno[k]||[]).length)
+    .map(k=>TIPI[k].label+": "+gruppiGiorno[k].join(", "));
+  return parti.join(" | ");
 }
 async function salvaGruppiGiorno(){
-  if($("groupMode").value==="singolo") return alert("In modalità Singolo non ci sono gruppi da salvare");
   cambiaComponenti();
-  if(membriSelezionati().length!==dimensioneGruppo())
-    return alert("Seleziona prima "+dimensioneGruppo()+" persone per "+$("groupType").value);
+  if(membriSelezionati().length!==tipo().max)
+    return alert("Seleziona prima "+tipo().max+" persone per "+tipo().label);
   try{
     await db.collection("gruppi").doc($("date").value).set(gruppiGiorno);
     alert("Gruppi salvati. "+testoGruppi());
@@ -222,8 +209,13 @@ async function caricaGruppiGiorno(){
     const d=await db.collection("gruppi").doc($("date").value).get();
     if(d.exists){
       const g=d.data();
-      gruppiGiorno={mode:g.mode||"2x3",gruppo1:g.gruppo1||[],gruppo2:g.gruppo2||[],gruppo3:g.gruppo3||[]};
-      if($("groupMode").value!=="singolo") $("groupMode").value=gruppiGiorno.mode;
+      gruppiGiorno={
+        gruppo1:g.gruppo1||[], gruppo2:g.gruppo2||[],
+        gruppo1da2:g.gruppo1da2||(g.mode==="3x2"?(g.gruppo1||[]):[]),
+        gruppo2da2:g.gruppo2da2||(g.mode==="3x2"?(g.gruppo2||[]):[]),
+        gruppo3da2:g.gruppo3da2||g.gruppo3||[]
+      };
+      if(g.mode==="3x2"){gruppiGiorno.gruppo1=[];gruppiGiorno.gruppo2=[];}
     }
   }catch(e){}
   aggiornaGruppo();
@@ -293,18 +285,15 @@ async function saveMovement(){
       counterpart = "Ricevuta n. " + counterpart;
     let groupType="", groupMembers="";
     if(questua){
-      const mode=$("groupMode").value;
       const membri=membriSelezionati();
-      if(mode==="singolo"){
-        groupType="Singolo";
-      }else{
-        if(membri.length!==dimensioneGruppo())
-          return alert("Seleziona "+dimensioneGruppo()+" persone per "+$("groupType").value);
-        groupType=$("groupType").value+(mode==="3x2"?" (da 2)":"");
+      if(membri.length!==tipo().max)
+        return alert("Seleziona "+tipo().max+" persone per "+tipo().label);
+      groupType=tipo().label;
+      groupMembers=membri.join(", ");
+      if($("groupType").value!=="singolo"){
         cambiaComponenti();
         try{await db.collection("gruppi").doc($("date").value).set(gruppiGiorno);}catch(e){}
       }
-      groupMembers=membri.join(", ");
     }
     const data={
       section:$("section").value, date:$("date").value, counterpart,
@@ -330,23 +319,17 @@ function editMovement(id){
   $("amount").value=m.amount;$("method").value=m.method;$("notes").value=m.notes||"";
   if(m.groupType){
     const membri=(m.groupMembers||"").split(", ").filter(Boolean);
-    if(m.groupType==="Singolo"){
-      $("groupMode").value="singolo";
-      $("singlePerson").value=membri[0]||"Tonino";
-    }else{
-      const da2=m.groupType.includes("(da 2)")||m.groupType.startsWith("Gruppo 3")||membri.length===2;
-      const nome=m.groupType.replace(" (da 2)","");
-      $("groupMode").value=da2?"3x2":"2x3";
-      gruppiGiorno={mode:$("groupMode").value,gruppo1:[],gruppo2:[],gruppo3:[]};
-      const chiave={"Gruppo 1":"gruppo1","Gruppo 2":"gruppo2","Gruppo 3":"gruppo3"}[nome];
-      if(chiave) gruppiGiorno[chiave]=membri;
-      if(!da2){
-        const altri=MEMBERS.filter(n=>!membri.includes(n));
-        gruppiGiorno[chiave==="gruppo1"?"gruppo2":"gruppo1"]=altri;
+    let chiave=Object.keys(TIPI).find(k=>TIPI[k].label===m.groupType);
+    if(!chiave && m.groupType==="Gruppo 3") chiave="gruppo3da2";
+    if(!chiave && membri.length===2) chiave=m.groupType==="Gruppo 2"?"gruppo2da2":"gruppo1da2";
+    if(chiave){
+      $("groupType").value=chiave;
+      if(chiave!=="singolo"){
+        gruppiGiorno[chiave]=membri;
+        if(chiave==="gruppo1") gruppiGiorno.gruppo2=MEMBERS.filter(n=>!membri.includes(n));
+        if(chiave==="gruppo2") gruppiGiorno.gruppo1=MEMBERS.filter(n=>!membri.includes(n));
+        nonCaricareGruppi=true;
       }
-      nonCaricareGruppi=true;
-      aggiornaGruppo();
-      $("groupType").value=nome;
     }
   }
   aggiornaCampo(); aggiornaGruppo();
