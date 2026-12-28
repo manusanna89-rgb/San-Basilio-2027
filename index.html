@@ -74,8 +74,7 @@ button.light{background:#e2e8f0;color:#1f2937}
 <h2 id="formTitle">➕ Nuovo movimento</h2>
 <select id="section" onchange="aggiornaCampo()">
 <option>Questua</option>
-<option>Sponsor incassati</option>
-<option>Altri incassi</option>
+<option>Sponsor</option>
 <option>Spese pagate</option>
 </select>
 <input id="date" type="date">
@@ -104,8 +103,8 @@ button.light{background:#e2e8f0;color:#1f2937}
 <h2>📋 Movimenti registrati</h2>
 <select id="filter" onchange="render()">
 <option value="">Tutte le sezioni</option>
-<option>Questua</option><option>Sponsor incassati</option>
-<option>Altri incassi</option><option>Spese pagate</option>
+<option>Questua</option><option>Sponsor</option>
+<option>Spese pagate</option>
 </select>
 <div id="list"></div>
 </div>
@@ -132,7 +131,7 @@ const firebaseConfig = {
 };
 const ADMIN_EMAIL = "manusanna89@gmail.com";
 const MEMBERS = ["Tonino","Graziano","Sebastiano","Raffaele","Emanuele","Giovanni"];
-const SECTIONS = ["Questua","Sponsor incassati","Altri incassi","Spese pagate"];
+const SECTIONS = ["Questua","Sponsor","Spese pagate"];
 const TIPI = {
   gruppo1:{label:"Gruppo 1",max:3},
   gruppo2:{label:"Gruppo 2",max:3},
@@ -141,7 +140,11 @@ const TIPI = {
   gruppo3da2:{label:"Gruppo 3 (da 2)",max:2},
   singolo:{label:"Singolo",max:1}
 };
-const sezione = m => m.section === "Offerte incassate" ? "Questua" : m.section;
+const sezione = m => {
+  if(m.section==="Offerte incassate") return "Questua";
+  if(m.section==="Sponsor incassati"||m.section==="Altri incassi") return "Sponsor";
+  return m.section;
+};
 const sonoSuperAdmin = () => me && me.email.toLowerCase()===ADMIN_EMAIL;
 const sonoAdmin = () => sonoSuperAdmin() || !!(myProfile && myProfile.admin);
 
@@ -380,7 +383,7 @@ async function deleteMovement(id){
 function totals(){
   const t={};SECTIONS.forEach(s=>t[s]=0);
   movements.forEach(m=>{ const s=sezione(m); if(t[s]!==undefined) t[s]+=Number(m.amount||0); });
-  t.entrate=t["Questua"]+t["Sponsor incassati"]+t["Altri incassi"];
+  t.entrate=t["Questua"]+t["Sponsor"];
   t.saldo=t.entrate-t["Spese pagate"];return t;
 }
 function render(){
@@ -421,7 +424,7 @@ function generaPdf(dettagliato){
     };
     testa();
     let y=52;
-    const voci=[["Questua",t["Questua"]],["Sponsor incassati",t["Sponsor incassati"]],["Altri incassi",t["Altri incassi"]],["Totale entrate",t.entrate],["Spese pagate",t["Spese pagate"]]];
+    const voci=[["Questua",t["Questua"]],["Sponsor",t["Sponsor"]],["Totale entrate",t.entrate],["Spese pagate",t["Spese pagate"]]];
     voci.forEach(([nome,imp],i)=>{
       const tot=nome==="Totale entrate";
       if(tot)doc.setFillColor(226,232,240);
